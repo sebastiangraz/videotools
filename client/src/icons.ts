@@ -311,17 +311,19 @@ const OUTLINES = {
 // Texels across and down a depth map, laid over the whole pane, so whatever it
 // samples past its edges is past the pane's.
 const MAP = [2 * Math.ceil((128 * PANE[0]) / PANE[1]), 256];
+// One line of a map at a time, and envelope()'s parabolas and where each
+// takes over: made once, as making them for each line costs more than the work.
+const LINE = new Float64Array(Math.max(...MAP));
+const PARABOLAS = new Int32Array(Math.max(...MAP));
+const BOUNDS = new Float64Array(Math.max(...MAP) + 1);
 
 // The squared distances `grid` holds to its nearest zero, carried along one
 // of its lines (n values `step` apart from `at`) in place: the lower envelope
 // of a parabola from each value (Felzenszwalb and Huttenlocher).
 const envelope = (grid: Float64Array, at: number, step: number, n: number) => {
-  const f = new Float64Array(n);
+  const [f, v, z] = [LINE, PARABOLAS, BOUNDS];
   for (let q = 0; q < n; q++) f[q] = grid[at + q * step];
   const cross = (q: number, r: number) => (f[q] + q * q - f[r] - r * r) / (q - r) / 2;
-  // The envelope's parabolas, and where each takes over.
-  const v = new Int32Array(n);
-  const z = new Float64Array(n + 1);
   [z[0], z[1]] = [-Infinity, Infinity];
   for (let q = 1, k = 0; q < n; q++) {
     let s = cross(q, v[k]);
@@ -339,7 +341,7 @@ const envelope = (grid: Float64Array, at: number, step: number, n: number) => {
 // One line of `grid`, as envelope() takes it, averaged over the 2r + 1 values
 // round each in place, its ends held.
 const blur = (grid: Float64Array, at: number, step: number, n: number, r: number) => {
-  const f = new Float64Array(n);
+  const f = LINE;
   for (let q = 0; q < n; q++) f[q] = grid[at + q * step];
   const held = (q: number) => f[Math.min(Math.max(q, 0), n - 1)];
   let sum = 0;
@@ -358,9 +360,12 @@ const blur = (grid: Float64Array, at: number, step: number, n: number, r: number
 // sides meet.
 const depthMap = (svg: SVGSVGElement, box: DOMRect, size: number) => {
   const [across, down] = MAP;
+  const n = across * down;
   const scale = (down * size) / 2 / Math.max(box.width, box.height);
+  const paths = [...svg.querySelectorAll("path")];
   // Its paths' coverage, each filled at `opacity`, on the CPU: the GPU's comes
-  // in quarters, and reading it back waits on the GPU.
+  // in quarters, and reading it back waits on the GPU. Plain loops here and on:
+  // typed arrays' callbacks cost more than the work.
   const raster = (opacity: (path: SVGPathElement) => number) => {
     const pen = new OffscreenCanvas(across, down).getContext("2d", { willReadFrequently: true })!;
     pen.setTransform(
@@ -373,28 +378,45 @@ const depthMap = (svg: SVGSVGElement, box: DOMRect, size: number) => {
     );
     pen.rect(box.x, box.y, box.width, box.height);
     pen.clip();
-    for (const path of svg.querySelectorAll("path")) {
+    for (const path of paths) {
       pen.globalAlpha = opacity(path);
       pen.fill(new Path2D(path.getAttribute("d")!));
     }
     const { data } = pen.getImageData(0, 0, across, down);
-    return new Float64Array(across * down).map((_, i) => data[4 * i + 3] / 255);
+    const alpha = new Float64Array(n);
+    for (let i = 0; i < n; i++) alpha[i] = data[4 * i + 3] / 255;
+    return alpha;
   };
   const cover = raster(() => 1);
-  const ink = raster((path) => Number(path.getAttribute("fill-opacity") ?? 1));
-  // Texels to the edge from outside it (or in), an antialiased texel's
-  // coverage telling how far past its centre the edge runs.
-  const distances = (cover: Float64Array) => {
-    const grid = cover.map((a) => (a >= 1 ? 0 : a > 0 ? Math.max(0, 0.5 - a) ** 2 : 1e12));
+  // Its ink: its coverage, unless a path is see-through.
+  const ink = paths.some((path) => path.hasAttribute("fill-opacity"))
+    ? raster((path) => Number(path.getAttribute("fill-opacity") ?? 1))
+    : cover;
+  // Texels to the edge from outside it (or `inside`), squared, an
+  // antialiased texel's coverage telling how far past its centre the edge runs.
+  const distances = (inside: boolean) => {
+    const grid = new Float64Array(n);
+    for (let i = 0; i < n; i++) {
+      const a = inside ? 1 - cover[i] : cover[i];
+      grid[i] = a >= 1 ? 0 : a > 0 ? Math.max(0, 0.5 - a) ** 2 : 1e12;
+    }
     for (let x = 0; x < across; x++) envelope(grid, x, across, down);
     for (let y = 0; y < down; y++) envelope(grid, y * across, 1, across);
-    return grid.map(Math.sqrt);
+    return grid;
   };
-  const inside = distances(cover.map((a) => 1 - a));
-  const field = distances(cover).map((d, i) => d - inside[i]);
-  // Three times its mean depth: its incircle's radius, if it has one.
-  const inner = field.filter((d) => d < 0);
-  const depth = (-3 * inner.reduce((sum, d) => sum + d)) / inner.length;
+  const [outside, inside] = [distances(false), distances(true)];
+  // The signed distances, and three times their mean depth inside: its
+  // incircle's radius, if it has one.
+  const field = new Float64Array(n);
+  let [sum, count] = [0, 0];
+  for (let i = 0; i < n; i++) {
+    field[i] = Math.sqrt(outside[i]) - Math.sqrt(inside[i]);
+    if (field[i] < 0) {
+      sum += field[i];
+      count++;
+    }
+  }
+  const depth = (-3 * sum) / count;
   // The field after three box blurs by r, near enough a gaussian.
   const blurred = (r: number) => {
     const out = field.slice();
@@ -410,18 +432,21 @@ const depthMap = (svg: SVGSVGElement, box: DOMRect, size: number) => {
   // Its slope from the texels either side, held at the map's edges.
   const at = (x: number, y: number) =>
     smooth[Math.min(Math.max(y, 0), down - 1) * across + Math.min(Math.max(x, 0), across - 1)];
-  const map = new Float16Array(4 * across * down);
-  edge.forEach((d, i) => {
-    const [x, y] = [i % across, Math.floor(i / across)];
-    const sx = (at(x + 1, y) - at(x - 1, y)) / 2;
-    const sy = (at(x, y + 1) - at(x, y - 1)) / 2;
-    // Its full steepness for its depth, bar where the blur evens it out.
-    const k = Math.min(Math.max(1 + smooth[i] / depth, 0), 1) / Math.max(Math.hypot(sx, sy), 0.5);
-    map[4 * i] = d / (down / 2);
-    map[4 * i + 1] = sx * k;
-    map[4 * i + 2] = sy * k;
-    map[4 * i + 3] = cover[i] ? ink[i] / cover[i] : 1;
-  });
+  const map = new Float16Array(4 * n);
+  for (let y = 0, i = 0; y < down; y++) {
+    for (let x = 0; x < across; x++, i++) {
+      const sx = (at(x + 1, y) - at(x - 1, y)) / 2;
+      const sy = (at(x, y + 1) - at(x, y - 1)) / 2;
+      // Its full steepness for its depth, bar where the blur evens it out.
+      const k =
+        Math.min(Math.max(1 + smooth[i] / depth, 0), 1) /
+        Math.max(Math.sqrt(sx * sx + sy * sy), 0.5);
+      map[4 * i] = edge[i] / (down / 2);
+      map[4 * i + 1] = sx * k;
+      map[4 * i + 2] = sy * k;
+      map[4 * i + 3] = cover[i] ? ink[i] / cover[i] : 1;
+    }
+  }
   return map;
 };
 // The depth maps of every outline's drawings, in turn, made once for every
