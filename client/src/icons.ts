@@ -272,7 +272,7 @@ const FIELDS = Object.keys(CLOUD).filter((key) => key !== "domes") as Exclude<
 // The solid clips' outlines as SVG drawings, their paths filled at their
 // fill-opacity, shown in turn over the clip as stop motion. Each is laid over
 // the pane's centre as the first's viewBox fit to a square `size` half pane
-// heights across, at most the map's 2.
+// heights across, cut off by the pane.
 const OUTLINES = {
   vee: {
     size: 1,
@@ -287,30 +287,31 @@ const OUTLINES = {
       `<svg viewBox="0 0 34 34"><path d="M28.232 12.242c3.514 2 5.27 3.001 5.804 4.34.39.978.39 2.068 0 3.046-.533 1.339-2.29 2.34-5.804 4.34l-16.646 9.479c-3.451 1.965-5.177 2.948-6.59 2.734a4.11 4.11 0 0 1-2.61-1.518c-.886-1.121-.886-3.107-.886-7.08V8.627c0-3.972 0-5.958.885-7.079A4.11 4.11 0 0 1 4.997.03c1.412-.214 3.138.768 6.59 2.734z"/></svg>`,
     ],
   },
-  walk: { size: 1.8, drawings: WALK },
+  walk: { size: 2, drawings: WALK },
 } satisfies Partial<Record<keyof typeof CLIPS, { size: number; drawings: string[] }>>;
-// Texels across a depth map, a square as high as the pane round its centre.
-const MAP = 256;
+// Texels across and down a depth map, laid over the whole pane, so whatever it
+// samples past its edges is past the pane's.
+const MAP = [2 * Math.ceil((128 * PANE[0]) / PANE[1]), 256];
 
 // The squared distances `grid` holds to its nearest zero, carried along one
-// of its lines (MAP values `step` apart from `at`) in place: the lower envelope
+// of its lines (n values `step` apart from `at`) in place: the lower envelope
 // of a parabola from each value (Felzenszwalb and Huttenlocher).
-const envelope = (grid: Float64Array, at: number, step: number) => {
-  const f = new Float64Array(MAP);
-  for (let q = 0; q < MAP; q++) f[q] = grid[at + q * step];
+const envelope = (grid: Float64Array, at: number, step: number, n: number) => {
+  const f = new Float64Array(n);
+  for (let q = 0; q < n; q++) f[q] = grid[at + q * step];
   const cross = (q: number, r: number) => (f[q] + q * q - f[r] - r * r) / (q - r) / 2;
   // The envelope's parabolas, and where each takes over.
-  const v = new Int32Array(MAP);
-  const z = new Float64Array(MAP + 1);
+  const v = new Int32Array(n);
+  const z = new Float64Array(n + 1);
   [z[0], z[1]] = [-Infinity, Infinity];
-  for (let q = 1, k = 0; q < MAP; q++) {
+  for (let q = 1, k = 0; q < n; q++) {
     let s = cross(q, v[k]);
     while (s <= z[k]) s = cross(q, v[--k]);
     v[++k] = q;
     z[k] = s;
     z[k + 1] = Infinity;
   }
-  for (let q = 0, k = 0; q < MAP; q++) {
+  for (let q = 0, k = 0; q < n; q++) {
     while (z[k + 1] < q) k++;
     grid[at + q * step] = f[v[k]] + (q - v[k]) ** 2;
   }
@@ -318,13 +319,13 @@ const envelope = (grid: Float64Array, at: number, step: number) => {
 
 // One line of `grid`, as envelope() takes it, averaged over the 2r + 1 values
 // round each in place, its ends held.
-const blur = (grid: Float64Array, at: number, step: number, r: number) => {
-  const f = new Float64Array(MAP);
-  for (let q = 0; q < MAP; q++) f[q] = grid[at + q * step];
-  const held = (q: number) => f[Math.min(Math.max(q, 0), MAP - 1)];
+const blur = (grid: Float64Array, at: number, step: number, n: number, r: number) => {
+  const f = new Float64Array(n);
+  for (let q = 0; q < n; q++) f[q] = grid[at + q * step];
+  const held = (q: number) => f[Math.min(Math.max(q, 0), n - 1)];
   let sum = 0;
   for (let q = -r; q <= r; q++) sum += held(q);
-  for (let q = 0; q < MAP; q++) {
+  for (let q = 0; q < n; q++) {
     grid[at + q * step] = sum / (2 * r + 1);
     sum += held(q + r + 1) - held(q - r);
   }
@@ -337,25 +338,26 @@ const blur = (grid: Float64Array, at: number, step: number, r: number) => {
 // blurred by `smoothing` of that depth, which rounds off its creases where
 // sides meet.
 const depthMap = (svg: SVGSVGElement, box: DOMRect, size: number) => {
-  const scale = (MAP * size) / 2 / Math.max(box.width, box.height);
+  const [across, down] = MAP;
+  const scale = (down * size) / 2 / Math.max(box.width, box.height);
   // Its paths' coverage, each filled at `opacity`, on the CPU: the GPU's comes
   // in quarters, and reading it back waits on the GPU.
   const raster = (opacity: (path: SVGPathElement) => number) => {
-    const pen = new OffscreenCanvas(MAP, MAP).getContext("2d", { willReadFrequently: true })!;
+    const pen = new OffscreenCanvas(across, down).getContext("2d", { willReadFrequently: true })!;
     pen.setTransform(
       scale,
       0,
       0,
       scale,
-      MAP / 2 - scale * (box.x + box.width / 2),
-      MAP / 2 - scale * (box.y + box.height / 2),
+      across / 2 - scale * (box.x + box.width / 2),
+      down / 2 - scale * (box.y + box.height / 2),
     );
     for (const path of svg.querySelectorAll("path")) {
       pen.globalAlpha = opacity(path);
       pen.fill(new Path2D(path.getAttribute("d")!));
     }
-    const { data } = pen.getImageData(0, 0, MAP, MAP);
-    return new Float64Array(MAP * MAP).map((_, i) => data[4 * i + 3] / 255);
+    const { data } = pen.getImageData(0, 0, across, down);
+    return new Float64Array(across * down).map((_, i) => data[4 * i + 3] / 255);
   };
   const cover = raster(() => 1);
   const ink = raster((path) => Number(path.getAttribute("fill-opacity") ?? 1));
@@ -363,8 +365,8 @@ const depthMap = (svg: SVGSVGElement, box: DOMRect, size: number) => {
   // coverage telling how far past its centre the edge runs.
   const distances = (cover: Float64Array) => {
     const grid = cover.map((a) => (a >= 1 ? 0 : a > 0 ? Math.max(0, 0.5 - a) ** 2 : 1e12));
-    for (let i = 0; i < MAP; i++) envelope(grid, i, MAP);
-    for (let i = 0; i < MAP; i++) envelope(grid, i * MAP, 1);
+    for (let x = 0; x < across; x++) envelope(grid, x, across, down);
+    for (let y = 0; y < down; y++) envelope(grid, y * across, 1, across);
     return grid.map(Math.sqrt);
   };
   const inside = distances(cover.map((a) => 1 - a));
@@ -376,8 +378,8 @@ const depthMap = (svg: SVGSVGElement, box: DOMRect, size: number) => {
   const blurred = (r: number) => {
     const out = field.slice();
     for (let pass = 0; pass < 3; pass++) {
-      for (let i = 0; i < MAP; i++) blur(out, i, MAP, r);
-      for (let i = 0; i < MAP; i++) blur(out, i * MAP, 1, r);
+      for (let x = 0; x < across; x++) blur(out, x, across, down, r);
+      for (let y = 0; y < down; y++) blur(out, y * across, 1, across, r);
     }
     return out;
   };
@@ -386,15 +388,15 @@ const depthMap = (svg: SVGSVGElement, box: DOMRect, size: number) => {
   const smooth = blurred(Math.round(SETTINGS.smoothing * depth));
   // Its slope from the texels either side, held at the map's edges.
   const at = (x: number, y: number) =>
-    smooth[Math.min(Math.max(y, 0), MAP - 1) * MAP + Math.min(Math.max(x, 0), MAP - 1)];
-  const map = new Float16Array(4 * MAP * MAP);
+    smooth[Math.min(Math.max(y, 0), down - 1) * across + Math.min(Math.max(x, 0), across - 1)];
+  const map = new Float16Array(4 * across * down);
   edge.forEach((d, i) => {
-    const [x, y] = [i % MAP, Math.floor(i / MAP)];
+    const [x, y] = [i % across, Math.floor(i / across)];
     const sx = (at(x + 1, y) - at(x - 1, y)) / 2;
     const sy = (at(x, y + 1) - at(x, y - 1)) / 2;
     // Its full steepness for its depth, bar where the blur evens it out.
     const k = Math.min(Math.max(1 + smooth[i] / depth, 0), 1) / Math.max(Math.hypot(sx, sy), 0.5);
-    map[4 * i] = d / (MAP / 2);
+    map[4 * i] = d / (down / 2);
     map[4 * i + 1] = sx * k;
     map[4 * i + 2] = sy * k;
     map[4 * i + 3] = cover[i] ? ink[i] / cover[i] : 1;
@@ -569,7 +571,7 @@ fn clip(n: i32, f: f32, q: vec2f, h: f32) -> f32 {
           .flatMap((outline) => outline.drawings).length;
         const length = CLIPS[name as keyof typeof CLIPS];
         return `case ${name.toUpperCase()} {
-      let m = textureSampleLevel(outlines, bilinear, q / 2 + 0.5, ${first} + i32(f) * ${drawings.length} / ${length}, 0);
+      let m = textureSampleLevel(outlines, bilinear, q * ${MAP[1] / 2} / vec2f(${MAP.join(", ")}) + 0.5, ${first} + i32(f) * ${drawings.length} / ${length}, 0);
       return m.w * solid(m.xyz, h);
     }`;
       })
@@ -859,7 +861,7 @@ export const playIcons = (canvas: HTMLCanvasElement, failed: () => void) => {
     });
     const sampler = device.createSampler({ magFilter: "linear", minFilter: "linear" });
     const outlines = device.createTexture({
-      size: [MAP, MAP, maps.length],
+      size: [...MAP, maps.length],
       format: "rgba16float",
       usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
     });
@@ -867,8 +869,8 @@ export const playIcons = (canvas: HTMLCanvasElement, failed: () => void) => {
       device.queue.writeTexture(
         { texture: outlines, origin: [0, 0, i] },
         map,
-        { bytesPerRow: 8 * MAP },
-        [MAP, MAP],
+        { bytesPerRow: 8 * MAP[0] },
+        MAP,
       ),
     );
     const sheet = new OffscreenCanvas(PANE[0], PANE[1]);
