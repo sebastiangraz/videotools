@@ -60,14 +60,30 @@ const mascot = (set: string) =>
     .filter((path) => path.replace(/-\d+\.svg$/, "") === `./mascot/${set}`)
     .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
     .map((path) => MASCOT[path]);
+const WALK = mascot("walk");
 const SIT = mascot("sit");
 
 // The mascot's moves: its drawings in turn, each held HOLD frames, and the
-// move it goes on to once done, as its icon is hovered or not.
-type Move = "walk" | "walkToSit" | "sitIdle" | "sitToWalk";
+// move it goes on to once done, as its icon is hovered or not and by how many
+// times in a row it's done it.
+type Move = "walk" | "stop" | "walkToSit" | "sitIdle" | "sitToWalk";
 const HOLD = 11;
-const MOVES: Record<Move, { drawings: string[]; next: (hovered: boolean) => Move }> = {
-  walk: { drawings: mascot("walk"), next: (hovered) => (hovered ? "walkToSit" : "walk") },
+// The walk cycles between stops: as many as take 3 to 10 seconds.
+const CYCLE = (WALK.length * HOLD) / FPS;
+const [FEWEST, MOST] = [Math.ceil(3 / CYCLE), Math.floor(10 / CYCLE)];
+const MOVES: Record<Move, { drawings: string[]; next(hovered: boolean, laps: number): Move }> = {
+  // Each number of cycles as likely: past the fewest, it stops at the odds of
+  // one in the numbers left.
+  walk: {
+    drawings: WALK,
+    next: (hovered, laps) =>
+      hovered
+        ? "walkToSit"
+        : laps >= FEWEST && Math.random() * (MOST - laps + 1) < 1
+          ? "stop"
+          : "walk",
+  },
+  stop: { drawings: mascot("stop"), next: (hovered) => (hovered ? "walkToSit" : "walk") },
   walkToSit: { drawings: SIT, next: (hovered) => (hovered ? "sitIdle" : "sitToWalk") },
   sitIdle: { drawings: mascot("idle"), next: (hovered) => (hovered ? "sitIdle" : "sitToWalk") },
   // The sit backwards, bar its first drawing: the walk's first, which follows.
@@ -1344,22 +1360,25 @@ const FRAMES = (Object.keys(MOVES) as Move[]).flatMap((move) =>
   ),
 );
 
-// The mascot walks in the key under a © in glass, which fades in, and sits
-// while it's hovered.
+// The mascot walks in the key under a © in glass, which fades in, stopping
+// now and then to look around, and sits while it's hovered.
 const mark = {
   frames: FRAMES.length,
-  // Each move on to the next once done.
+  // Each move on to the next once done. Its frames past FRAMES' length count
+  // the times in a row the move was done before, a whole length for each.
   next(i, hovered) {
-    const { move } = FRAMES[i];
-    if (FRAMES[i + 1]?.move === move) return i + 1;
-    const after = MOVES[move].next(hovered);
-    return FRAMES.findIndex((frame) => frame.move === after);
+    const [laps, at] = [Math.floor(i / FRAMES.length), i % FRAMES.length];
+    const { move } = FRAMES[at];
+    if (FRAMES[at + 1]?.move === move) return i + 1;
+    const after = MOVES[move].next(hovered, laps + 1);
+    const start = FRAMES.findIndex((frame) => frame.move === after);
+    return (after === move ? laps + 1 : 0) * FRAMES.length + start;
   },
   key: [72, 70, 35, 26, 16],
   layers(i, _, key) {
     const [x, y] = [key[0] - 32, key[1] + 24];
     return [
-      { box: key, z: 0, clip: "mascot", frame: FRAMES[i].drawing },
+      { box: key, z: 0, clip: "mascot", frame: FRAMES[i % FRAMES.length].drawing },
       { box: [x, y, 20, 20, 20], z: 1, glass: 0.05, flip: true },
       { box: [x, y, 10, 3, 0], turn: 124, sweep: 292, z: 2, glass: 0.14, flip: true },
     ];
