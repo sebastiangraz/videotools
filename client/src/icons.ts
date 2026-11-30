@@ -69,11 +69,7 @@ const HOLD = 11;
 const MOVES: Record<Move, { drawings: string[]; next: (hovered: boolean) => Move }> = {
   walk: { drawings: mascot("walk"), next: (hovered) => (hovered ? "walkToSit" : "walk") },
   walkToSit: { drawings: SIT, next: (hovered) => (hovered ? "sitIdle" : "sitToWalk") },
-  // A stand-in, sat still.
-  sitIdle: {
-    drawings: Array(4).fill(SIT.at(-1)),
-    next: (hovered) => (hovered ? "sitIdle" : "sitToWalk"),
-  },
+  sitIdle: { drawings: mascot("idle"), next: (hovered) => (hovered ? "sitIdle" : "sitToWalk") },
   // The sit backwards, bar its first drawing: the walk's first, which follows.
   sitToWalk: {
     drawings: SIT.slice(1).toReversed(),
