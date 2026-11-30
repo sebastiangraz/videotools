@@ -1,10 +1,10 @@
-<svg width="88" height="56" viewBox="0 0 88 56" fill="none" xmlns="http://www.w3.org/2000/svg">
-<path d="M47.9998 23.678L66.9998 22L76.5 56L47.9998 23.678Z" fill="black" fill-opacity="0.6"/>
-<path d="M11.5 56L36.3774 34L21 22L11.5 56Z" fill="black" fill-opacity="0.6"/>
-<path d="M43 56L36.6 48L31 56H43Z" fill="black"/>
-<path d="M51 56L44.5714 45L41 56L51 56Z" fill="black"/>
-<path d="M67 22L36 53.4999L20.9751 22H67Z" fill="black"/>
-<path d="M67 22L43.5 54.5L42.5 23.5L67 22Z" fill="black"/>
-<path d="M14 0L21 22L14 22L14 0Z" fill="black"/>
-<path d="M85 22L76 26L67 22L76 18L85 22ZM76 18H64V0L76 18ZM88 18H76L88 0V18Z" fill="black"/>
+<svg width="92" height="56" viewBox="0 0 92 56" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M57.5 36.5L65.5 25.5L73.5 55L57.5 36.5Z" fill="black"/>
+<path d="M26 42L10 55L17.8824 26L26 42Z" fill="black"/>
+<path d="M41 56L34.6 48L29 56H41Z" fill="black"/>
+<path d="M49 56L42.5714 45L39 56L49 56Z" fill="black"/>
+<path d="M65 22L34 53.4999L18.9751 22H65Z" fill="black"/>
+<path d="M65 22L41.5 54.5L40.5 23.5L65 22Z" fill="black"/>
+<path d="M9.29102 3.2135L19.0064 22.0447L12.0745 23.0189L9.29102 3.2135Z" fill="black"/>
+<path d="M83 22L74 26L65 22L74 18L83 22ZM74 18H62V0L74 18ZM86 18H74L86 0V18Z" fill="black"/>
 </svg>
