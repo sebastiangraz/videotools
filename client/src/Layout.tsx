@@ -44,7 +44,11 @@ export const ToolIcon = ({ icon }: { icon: Icon }) => {
   useEffect(() => playerRef.current!.show(icon), [icon]);
 
   return failed ? null : (
-    <div className={styles.icon}>
+    <div
+      className={styles.icon}
+      onPointerEnter={() => playerRef.current!.hover(true)}
+      onPointerLeave={() => playerRef.current!.hover(false)}
+    >
       <canvas ref={canvasRef} aria-hidden="true" />
     </div>
   );

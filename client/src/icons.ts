@@ -28,8 +28,10 @@ type Layer = {
 // A tool's header icon (one of ICONS), drawn live by WebGPU. Its key, the
 // video every icon plays, morphs into the next icon's.
 export type Icon = {
-  // Frames, at FPS; i = frames must look like i = 0.
+  // Frames, at FPS, played in turn and over, so i = frames must look like
+  // i = 0; or as `next` has it: the frame after i, as it's hovered or not.
   frames: number;
+  next?: (i: number, hovered: boolean) => number;
   // Text for its glass to carry.
   labels?: string[];
   // How its cloud and sky clips look, over CLOUD's.
@@ -47,18 +49,39 @@ const FPS = 60;
 // A pane's shape, and the texels across and down a label's sheet.
 const PANE = [168, 126];
 
-// The mascot's drawings, named <move>-<n>.svg, and a move's in turn.
+// The mascot's drawings, named <set>-<n>.svg, and a set's in turn.
 const MASCOT = import.meta.glob<string>("./mascot/*.svg", {
   query: "?raw",
   import: "default",
   eager: true,
 });
-const mascot = (move: string) =>
+const mascot = (set: string) =>
   Object.keys(MASCOT)
-    .filter((path) => path.startsWith(`./mascot/${move}-`))
+    .filter((path) => path.replace(/-\d+\.svg$/, "") === `./mascot/${set}`)
     .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
     .map((path) => MASCOT[path]);
-const WALK = mascot("walk");
+const SIT = mascot("sit");
+
+// The mascot's moves: its drawings in turn, each held HOLD frames, and the
+// move it goes on to once done, as its icon is hovered or not.
+type Move = "walk" | "walkToSit" | "sitIdle" | "sitToWalk";
+const HOLD = 11;
+const MOVES: Record<Move, { drawings: string[]; next: (hovered: boolean) => Move }> = {
+  walk: { drawings: mascot("walk"), next: (hovered) => (hovered ? "walkToSit" : "walk") },
+  walkToSit: { drawings: SIT, next: (hovered) => (hovered ? "sitIdle" : "sitToWalk") },
+  // A stand-in, sat still.
+  sitIdle: {
+    drawings: Array(4).fill(SIT.at(-1)),
+    next: (hovered) => (hovered ? "sitIdle" : "sitToWalk"),
+  },
+  // The sit backwards, bar its first drawing: the walk's first, which follows.
+  sitToWalk: {
+    drawings: SIT.slice(1).toReversed(),
+    next: (hovered) => (hovered ? "walkToSit" : "walk"),
+  },
+};
+// Each drawing the moves show, once.
+const DRAWINGS = [...new Set(Object.values(MOVES).flatMap((move) => move.drawings))];
 
 // The clips a pane can play and their lengths in frames, drawn live by the
 // shader's clip() in the canvas's --clip-fg on its --clip-bg.
@@ -67,8 +90,8 @@ const CLIPS = {
   ball: 1,
   vee: 1,
   triangle: 1,
-  // Each drawing held X frames
-  walk: WALK.length * 12,
+  // A frame per drawing, held as long as its icon likes.
+  mascot: DRAWINGS.length,
   cloud: 360,
   sky: 360,
 };
@@ -272,7 +295,7 @@ const FIELDS = Object.keys(CLOUD).filter((key) => key !== "domes") as Exclude<
 // The solid clips' outlines as SVG drawings, their paths filled at their
 // fill-opacity, shown in turn over the clip as stop motion. Each is laid over
 // the pane's centre as the first's viewBox fit to a square `size` half pane
-// heights across, cut off by the pane.
+// heights across, cut off by that and the pane.
 const OUTLINES = {
   vee: {
     size: 1,
@@ -287,7 +310,7 @@ const OUTLINES = {
       `<svg viewBox="0 0 34 34"><path d="M28.232 12.242c3.514 2 5.27 3.001 5.804 4.34.39.978.39 2.068 0 3.046-.533 1.339-2.29 2.34-5.804 4.34l-16.646 9.479c-3.451 1.965-5.177 2.948-6.59 2.734a4.11 4.11 0 0 1-2.61-1.518c-.886-1.121-.886-3.107-.886-7.08V8.627c0-3.972 0-5.958.885-7.079A4.11 4.11 0 0 1 4.997.03c1.412-.214 3.138.768 6.59 2.734z"/></svg>`,
     ],
   },
-  walk: { size: 2, drawings: WALK },
+  mascot: { size: 2.2, drawings: DRAWINGS },
 } satisfies Partial<Record<keyof typeof CLIPS, { size: number; drawings: string[] }>>;
 // Texels across and down a depth map, laid over the whole pane, so whatever it
 // samples past its edges is past the pane's.
@@ -352,6 +375,8 @@ const depthMap = (svg: SVGSVGElement, box: DOMRect, size: number) => {
       across / 2 - scale * (box.x + box.width / 2),
       down / 2 - scale * (box.y + box.height / 2),
     );
+    pen.rect(box.x, box.y, box.width, box.height);
+    pen.clip();
     for (const path of svg.querySelectorAll("path")) {
       pen.globalAlpha = opacity(path);
       pen.fill(new Path2D(path.getAttribute("d")!));
@@ -798,6 +823,9 @@ type Shown = {
   group: GPUBindGroup;
   show: number;
   start?: number;
+  // The frame it's at, and how many it's played.
+  frame: number;
+  played: number;
   // Texels per icon unit its labels were drawn at.
   texels?: number;
 };
@@ -807,8 +835,10 @@ type Shown = {
 export const playIcons = (canvas: HTMLCanvasElement, failed: () => void) => {
   let stopped = false;
   let request = 0;
+  let hovered = false;
   // Oldest first: the last coming in (or in), the rest going.
   const shown: Shown[] = [];
+  const after = (icon: Icon, i: number) => icon.next?.(i, hovered) ?? (i + 1) % icon.frames;
   const fail = () => {
     if (!stopped) failed();
   };
@@ -900,9 +930,12 @@ export const playIcons = (canvas: HTMLCanvasElement, failed: () => void) => {
       const { color } = style;
       const { backgroundColor } = getComputedStyle(document.body);
       const clip = ["--clip-bg", "--clip-fg"].map((name) => style.getPropertyValue(name));
-      const frame = shown.map(({ icon, start }) =>
-        still ? 0 : Math.floor(((now - start!) / 1000) * FPS) % icon.frames,
-      );
+      // Each played up to now, a frame at a time.
+      const frame = shown.map((entry) => {
+        const due = Math.floor(((now - entry.start!) / 1000) * FPS);
+        for (; entry.played < due; entry.played++) entry.frame = after(entry.icon, entry.frame);
+        return still ? 0 : entry.frame;
+      });
       const state = `${frame.join()} ${shown.map((entry) => entry.show).join()} ${side} ${color} ${backgroundColor} ${clip.join()}`;
       if (!shown.length || !side || state === drawn || canvas.getBoundingClientRect().bottom <= 0)
         return;
@@ -994,7 +1027,7 @@ export const playIcons = (canvas: HTMLCanvasElement, failed: () => void) => {
         .flatMap((entry, i) => {
           // Each layer off by what snaps it at rest, so it moves smoothly and
           // lands sharp, unless it's moving at rest too.
-          const [rest, next] = [frame[i], frame[i] + 1].map((f) =>
+          const [rest, next] = [frame[i], after(entry.icon, frame[i])].map((f) =>
             entry.icon.layers(f, 1, keys[i]),
           );
           return entry.icon.layers(frame[i], weights[i], key).map((layer, n) => {
@@ -1087,6 +1120,8 @@ export const playIcons = (canvas: HTMLCanvasElement, failed: () => void) => {
           ],
         }),
         show: 0,
+        frame: 0,
+        played: 0,
       };
     };
     return { device, load };
@@ -1100,6 +1135,10 @@ export const playIcons = (canvas: HTMLCanvasElement, failed: () => void) => {
           if (!stopped) shown.push(load(icon));
         })
         .catch(fail);
+    },
+    // Whether the pointer's over the icon.
+    hover: (on: boolean) => {
+      hovered = on;
     },
     stop: () => {
       stopped = true;
@@ -1277,14 +1316,29 @@ const convert = {
   },
 } satisfies Icon;
 
-// The mascot walks in the key under a © in glass, which fades in.
+// The mark's frames: the mascot's moves end to end, each drawing held HOLD.
+const FRAMES = (Object.keys(MOVES) as Move[]).flatMap((move) =>
+  MOVES[move].drawings.flatMap((drawing) =>
+    Array.from({ length: HOLD }, () => ({ move, drawing: DRAWINGS.indexOf(drawing) })),
+  ),
+);
+
+// The mascot walks in the key under a © in glass, which fades in, and sits
+// while it's hovered.
 const mark = {
-  frames: CLIPS.walk,
+  frames: FRAMES.length,
+  // Each move on to the next once done.
+  next(i, hovered) {
+    const { move } = FRAMES[i];
+    if (FRAMES[i + 1]?.move === move) return i + 1;
+    const after = MOVES[move].next(hovered);
+    return FRAMES.findIndex((frame) => frame.move === after);
+  },
   key: [72, 70, 35, 26, 16],
   layers(i, _, key) {
     const [x, y] = [key[0] - 32, key[1] + 24];
     return [
-      { box: key, z: 0, clip: "walk", frame: i },
+      { box: key, z: 0, clip: "mascot", frame: FRAMES[i].drawing },
       { box: [x, y, 20, 20, 20], z: 1, glass: 0.05, flip: true },
       { box: [x, y, 10, 3, 0], turn: 124, sweep: 292, z: 2, glass: 0.14, flip: true },
     ];
