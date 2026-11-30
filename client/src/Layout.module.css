@@ -14,10 +14,12 @@
   display: grid;
   grid-template-rows: subgrid;
   grid-template-columns: subgrid;
+  /* Masked, it lies over the header, so it lets pointers through. */
   &::before {
     content: "";
     grid-area: 1 / 2 / -1;
     border-inline: 1px solid var(--border);
+    pointer-events: none;
     @media (max-width: 480px) {
       --ease-end: 8rem;
       mask-image:
