@@ -36,6 +36,8 @@ export const ToolIcon = ({ icon }: { icon: Icon }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const playerRef = useRef<ReturnType<typeof playIcons> | null>(null);
   const [failed, setFailed] = useState(false);
+  // Touch can't hover, so a tap stands in for it and the next for leaving.
+  const tapped = useRef(false);
 
   useEffect(() => {
     playerRef.current = playIcons(canvasRef.current!, () => setFailed(true));
@@ -46,8 +48,13 @@ export const ToolIcon = ({ icon }: { icon: Icon }) => {
   return failed ? null : (
     <div
       className={styles.icon}
-      onPointerEnter={() => playerRef.current!.hover(true)}
-      onPointerLeave={() => playerRef.current!.hover(false)}
+      onPointerEnter={(event) => event.pointerType !== "touch" && playerRef.current!.hover(true)}
+      onPointerLeave={(event) => event.pointerType !== "touch" && playerRef.current!.hover(false)}
+      onPointerUp={(event) => {
+        if (event.pointerType !== "touch") return;
+        tapped.current = !tapped.current;
+        playerRef.current!.hover(tapped.current);
+      }}
     >
       <canvas ref={canvasRef} aria-hidden="true" />
     </div>
