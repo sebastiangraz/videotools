@@ -47,14 +47,28 @@ const FPS = 60;
 // A pane's shape, and the texels across and down a label's sheet.
 const PANE = [168, 126];
 
+// The mascot's drawings, named <move>-<n>.svg, and a move's in turn.
+const MASCOT = import.meta.glob<string>("./mascot/*.svg", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+const mascot = (move: string) =>
+  Object.keys(MASCOT)
+    .filter((path) => path.startsWith(`./mascot/${move}-`))
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+    .map((path) => MASCOT[path]);
+const WALK = mascot("walk");
+
 // The clips a pane can play and their lengths in frames, drawn live by the
 // shader's clip() in the canvas's --clip-fg on its --clip-bg.
 const CLIPS = {
   slide: 180,
-  grow: 120,
   ball: 1,
   vee: 1,
   triangle: 1,
+  // Each drawing held 5 frames, stop motion at 12 a second.
+  walk: WALK.length * 5,
   cloud: 360,
   sky: 360,
 };
@@ -126,12 +140,6 @@ const SETTINGS = {
   floorFocus: 3,
   walls: 0.2,
   smoothing: 0.28,
-  // Mark's ripples: the gap between them in half pane heights, and their inks
-  // (1 the clip's full colour), in turn from the middle out. The grow clip
-  // holds one turn, so one comes out every CLIPS.grow / rippleInks.length
-  // frames.
-  rippleGap: 0.25,
-  rippleInks: [1, 0.1, 0.5],
 
   // Glass bevel width and the backdrop shift at its edge, fractions of half
   // the shape's narrow side.
@@ -261,14 +269,26 @@ const FIELDS = Object.keys(CLOUD).filter((key) => key !== "domes") as Exclude<
   "domes"
 >[];
 
-// The solid clips' outlines as SVG path data, on a 34 unit viewBox laid half
-// the pane high over its centre.
+// The solid clips' outlines as SVG drawings, their paths filled at their
+// fill-opacity, shown in turn over the clip as stop motion. Each is laid over
+// the pane's centre as the first's viewBox fit to a square `size` half pane
+// heights across, at most the map's 2.
 const OUTLINES = {
-  vee: "M33 20a4 4 0 0 1-4 4h-8.078c-.562 0-.696.785-.166.972l7.586 2.674c.888.313.89 1.568.004 1.885l-9.328 3.331a6 6 0 0 1-4.036 0l-9.328-3.331c-.887-.317-.884-1.572.004-1.885l7.586-2.674c.53-.187.396-.972-.166-.972H5a4 4 0 0 1-4-4V1.533C1 .525 2.323.15 2.852 1.009l12.445 20.223a2 2 0 0 0 3.406 0L31.148 1.01C31.677.15 33 .525 33 1.533z",
+  vee: {
+    size: 1,
+    drawings: [
+      `<svg viewBox="0 0 34 34"><path d="M33 20a4 4 0 0 1-4 4h-8.078c-.562 0-.696.785-.166.972l7.586 2.674c.888.313.89 1.568.004 1.885l-9.328 3.331a6 6 0 0 1-4.036 0l-9.328-3.331c-.887-.317-.884-1.572.004-1.885l7.586-2.674c.53-.187.396-.972-.166-.972H5a4 4 0 0 1-4-4V1.533C1 .525 2.323.15 2.852 1.009l12.445 20.223a2 2 0 0 0 3.406 0L31.148 1.01C31.677.15 33 .525 33 1.533z"/></svg>`,
+    ],
+  },
   // Sides 40.8 long, corners rounded by 3.4.
-  triangle:
-    "M28.232 12.242c3.514 2 5.27 3.001 5.804 4.34.39.978.39 2.068 0 3.046-.533 1.339-2.29 2.34-5.804 4.34l-16.646 9.479c-3.451 1.965-5.177 2.948-6.59 2.734a4.11 4.11 0 0 1-2.61-1.518c-.886-1.121-.886-3.107-.886-7.08V8.627c0-3.972 0-5.958.885-7.079A4.11 4.11 0 0 1 4.997.03c1.412-.214 3.138.768 6.59 2.734z",
-} satisfies Partial<Record<keyof typeof CLIPS, string>>;
+  triangle: {
+    size: 1,
+    drawings: [
+      `<svg viewBox="0 0 34 34"><path d="M28.232 12.242c3.514 2 5.27 3.001 5.804 4.34.39.978.39 2.068 0 3.046-.533 1.339-2.29 2.34-5.804 4.34l-16.646 9.479c-3.451 1.965-5.177 2.948-6.59 2.734a4.11 4.11 0 0 1-2.61-1.518c-.886-1.121-.886-3.107-.886-7.08V8.627c0-3.972 0-5.958.885-7.079A4.11 4.11 0 0 1 4.997.03c1.412-.214 3.138.768 6.59 2.734z"/></svg>`,
+    ],
+  },
+  walk: { size: 1.8, drawings: WALK },
+} satisfies Partial<Record<keyof typeof CLIPS, { size: number; drawings: string[] }>>;
 // Texels across a depth map, a square as high as the pane round its centre.
 const MAP = 256;
 
@@ -310,18 +330,35 @@ const blur = (grid: Float64Array, at: number, step: number, r: number) => {
   }
 };
 
-// An outline's depth map, from the canvas's raster of it: per texel the
-// distance to it in half pane heights (negative inside), and its slope as a
-// dome, upright at the edge and level as far in as the outline is deep. The
-// slope follows the distance field blurred by `smoothing` of that depth, which
-// rounds off its creases where sides meet.
-const depthMap = (d: string) => {
-  const pen = new OffscreenCanvas(MAP, MAP).getContext("2d")!;
-  // 68 viewBox units across, its centre on the map's.
-  pen.setTransform(MAP / 68, 0, 0, MAP / 68, MAP / 4, MAP / 4);
-  pen.fill(new Path2D(d));
-  const { data } = pen.getImageData(0, 0, MAP, MAP);
-  const cover = new Float64Array(MAP * MAP).map((_, i) => data[4 * i + 3] / 255);
+// A drawing's depth map, from the canvas's raster of it laid out by `box`, as
+// OUTLINES lays them: per texel the distance to it in half pane heights
+// (negative inside), its slope as a dome, upright at the edge and level as far
+// in as the outline is deep, and its ink. The slope follows the distance field
+// blurred by `smoothing` of that depth, which rounds off its creases where
+// sides meet.
+const depthMap = (svg: SVGSVGElement, box: DOMRect, size: number) => {
+  const scale = (MAP * size) / 2 / Math.max(box.width, box.height);
+  // Its paths' coverage, each filled at `opacity`, on the CPU: the GPU's comes
+  // in quarters, and reading it back waits on the GPU.
+  const raster = (opacity: (path: SVGPathElement) => number) => {
+    const pen = new OffscreenCanvas(MAP, MAP).getContext("2d", { willReadFrequently: true })!;
+    pen.setTransform(
+      scale,
+      0,
+      0,
+      scale,
+      MAP / 2 - scale * (box.x + box.width / 2),
+      MAP / 2 - scale * (box.y + box.height / 2),
+    );
+    for (const path of svg.querySelectorAll("path")) {
+      pen.globalAlpha = opacity(path);
+      pen.fill(new Path2D(path.getAttribute("d")!));
+    }
+    const { data } = pen.getImageData(0, 0, MAP, MAP);
+    return new Float64Array(MAP * MAP).map((_, i) => data[4 * i + 3] / 255);
+  };
+  const cover = raster(() => 1);
+  const ink = raster((path) => Number(path.getAttribute("fill-opacity") ?? 1));
   // Texels to the edge from outside it (or in), an antialiased texel's
   // coverage telling how far past its centre the edge runs.
   const distances = (cover: Float64Array) => {
@@ -360,9 +397,13 @@ const depthMap = (d: string) => {
     map[4 * i] = d / (MAP / 2);
     map[4 * i + 1] = sx * k;
     map[4 * i + 2] = sy * k;
+    map[4 * i + 3] = cover[i] ? ink[i] / cover[i] : 1;
   });
   return map;
 };
+// The depth maps of every outline's drawings, in turn, made once for every
+// player and a task each, so none holds up the page.
+let depthMaps: Promise<Float16Array[]> | undefined;
 
 const SHADER = /* wgsl */ `
 struct Uniforms {
@@ -406,7 +447,7 @@ struct Cloud {
 @group(0) @binding(2) var bilinear: sampler;
 // The canvas as the layers below a glass one left it.
 @group(0) @binding(3) var backdrop: texture_2d<f32>;
-// The outlines' depth maps, in OUTLINES' order.
+// The outlines' drawings' depth maps, in OUTLINES' order.
 @group(0) @binding(4) var outlines: texture_2d_array<f32>;
 // The icon's labels, and how its clouds look.
 @group(1) @binding(0) var labels: texture_2d_array<f32>;
@@ -518,35 +559,20 @@ fn clip(n: i32, f: f32, q: vec2f, h: f32) -> f32 {
     case SLIDE {
       return solid(ball(q - vec2f(mix(-0.75, 0.6, f / ${CLIPS.slide}), 0), 0.5), h);
     }
-    // Balls growing out of the middle over the older ones, the oldest dropped
-    // once the next covers the pane's corners.
-    case GROW {
-      const n = ${SETTINGS.rippleInks.length};
-      var inks = array<f32, n>(${SETTINGS.rippleInks.join(", ")});
-      // Ripples come out so far this clip.
-      let s = f / ${CLIPS.grow / SETTINGS.rippleInks.length};
-      var a = 0.0;
-      for (var i = ceil(length(PANE) / PANE.y / ${SETTINGS.rippleGap}); i >= 0; i -= 1) {
-        let r = ${SETTINGS.rippleGap} * (i + fract(s));
-        // None yet, its slope undefined.
-        if (r > 0) {
-          let b = ball(q, r);
-          // Its ink by when it came out, which stays as it grows.
-          let ink = inks[u32(i + f32(n) - floor(s)) % n];
-          a = ink * solid(b, h) + a * (1 - fill(h * b.x));
-        }
-      }
-      return a;
-    }
     case BALL {
       return solid(ball(q, 0.5), h);
     }
-    ${Object.keys(OUTLINES)
-      .map(
-        (name, i) => `case ${name.toUpperCase()} {
-      return solid(textureSampleLevel(outlines, bilinear, q / 2 + 0.5, ${i}, 0).xyz, h);
-    }`,
-      )
+    ${Object.entries(OUTLINES)
+      .map(([name, { drawings }], i) => {
+        const first = Object.values(OUTLINES)
+          .slice(0, i)
+          .flatMap((outline) => outline.drawings).length;
+        const length = CLIPS[name as keyof typeof CLIPS];
+        return `case ${name.toUpperCase()} {
+      let m = textureSampleLevel(outlines, bilinear, q / 2 + 0.5, ${first} + i32(f) * ${drawings.length} / ${length}, 0);
+      return m.w * solid(m.xyz, h);
+    }`;
+      })
       .join("\n    ")}
     case CLOUD {
       return cloud(q / look.scale, f / ${CLIPS.cloud}, u.px / h / look.scale, n);
@@ -789,9 +815,23 @@ export const playIcons = (canvas: HTMLCanvasElement, failed: () => void) => {
     const adapter = await navigator.gpu?.requestAdapter();
     if (!adapter || stopped) throw new Error("No WebGPU");
     const requested = adapter.requestDevice();
-    // Made while the device is on its way.
-    const maps = Object.values(OUTLINES).map(depthMap);
+    // Made while the device is on its way, each outline's drawings laid out as
+    // its first.
+    depthMaps ??= (async () => {
+      const maps = [];
+      for (const { size, drawings } of Object.values(OUTLINES)) {
+        const svgs = drawings.map((drawing) =>
+          new DOMParser().parseFromString(drawing, "text/html").querySelector("svg")!,
+        );
+        for (const svg of svgs) {
+          await new Promise((resolve) => setTimeout(resolve));
+          maps.push(depthMap(svg, svgs[0].viewBox.baseVal, size));
+        }
+      }
+      return maps;
+    })();
     const device = await requested;
+    const maps = await depthMaps;
     // The labels' font, before any icon draws them.
     await document.fonts.load(font(1));
     const context = canvas.getContext("webgpu")!;
@@ -1235,14 +1275,14 @@ const convert = {
   },
 } satisfies Icon;
 
-// The key plays a clip under a © in glass, which fades in.
+// The mascot walks in the key under a © in glass, which fades in.
 const mark = {
-  frames: 6 * FPS,
+  frames: CLIPS.walk,
   key: [72, 70, 35, 26, 16],
   layers(i, _, key) {
     const [x, y] = [key[0] - 32, key[1] + 24];
     return [
-      { box: key, z: 0, clip: "grow", frame: i % CLIPS.grow },
+      { box: key, z: 0, clip: "walk", frame: i },
       { box: [x, y, 20, 20, 20], z: 1, glass: 0.05, flip: true },
       { box: [x, y, 10, 3, 0], turn: 124, sweep: 292, z: 2, glass: 0.14, flip: true },
     ];
