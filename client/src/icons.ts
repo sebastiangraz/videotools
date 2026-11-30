@@ -67,8 +67,8 @@ const CLIPS = {
   ball: 1,
   vee: 1,
   triangle: 1,
-  // Each drawing held 5 frames, stop motion at 12 a second.
-  walk: WALK.length * 5,
+  // Each drawing held X frames
+  walk: WALK.length * 12,
   cloud: 360,
   sky: 360,
 };
