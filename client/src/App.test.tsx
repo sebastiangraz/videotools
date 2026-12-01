@@ -228,6 +228,21 @@ describe("App", () => {
     expect(within(message).getByText("Processing failed")).toBeInTheDocument();
     expect(within(message).getByText("Failed to fetch")).toBeInTheDocument();
 
+    // ffmpeg's whole log: only its last lines, its progress left out.
+    vi.mocked(runEngine).mockRejectedValue(
+      new Error(
+        "Command failed: ffmpeg version 9\nInput #0\nError while filtering: Cannot allocate memory\r" +
+          "Task finished with error code: -12\nframe=0\nprogress=end\nConversion failed!",
+      ),
+    );
+    await user.click(loopButton());
+    expect(
+      await screen.findByText(
+        "Input #0 Error while filtering: Cannot allocate memory " +
+          "Task finished with error code: -12 Conversion failed!",
+      ),
+    ).toBeInTheDocument();
+
     // A worker that fails to load reports no message at all.
     vi.mocked(runEngine).mockRejectedValue(new Error());
     await user.click(loopButton());

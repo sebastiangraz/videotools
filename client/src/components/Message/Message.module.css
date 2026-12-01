@@ -78,6 +78,7 @@
   translate: 0 0;
   overflow: clip;
   text-transform: none;
+  white-space: pre-line;
   text-wrap: pretty;
   mask-image: linear-gradient(to top, var(--ease-in-out-stops));
   transition:
