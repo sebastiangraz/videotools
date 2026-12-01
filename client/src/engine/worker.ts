@@ -7,7 +7,7 @@ import { TOOLS } from "@videotools/core/tools/index";
 import { markLook, renderWatermarkFrames } from "@videotools/core/tools/mark";
 import type { MarkPosition } from "@videotools/core/tools/mark-config";
 import resvgUrl from "@resvg/resvg-wasm/index_bg.wasm?url";
-import { exec, HEAP, ROOT as workDir } from "./exec";
+import { exec, HEAP, stop, ROOT as workDir } from "./exec";
 import fs from "./fs";
 import path from "./path";
 
@@ -76,10 +76,18 @@ async function run(job: EngineJob): Promise<File[]> {
   return [new File([await fs.readFile(outputPath)], name, { type: mime })];
 }
 
-self.onmessage = async ({ data }: MessageEvent<EngineJob>) => {
+// "stop": the page is ending the job (index.ts).
+self.onmessage = async ({ data }: MessageEvent<EngineJob | "stop">) => {
+  if (data === "stop") {
+    stop();
+    postMessage("stopped");
+    return;
+  }
   try {
     postMessage({ files: await run(data) } satisfies EngineResult);
   } catch (err) {
+    // A preview's other frames may still be going.
+    stop();
     console.error(err);
     postMessage(
       (err instanceof InputError

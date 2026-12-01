@@ -9,7 +9,7 @@ import { dirs, files } from "./fs";
 // worker script. The .wasm can come from any host that sends CORS headers.
 // Browsers keep both for good (vercel.json, index.ts), so the folder is named
 // after its files (index.test.ts).
-export const GLUE_URL = "/engine/c7424825";
+export const GLUE_URL = "/engine/2cc8306a";
 export const WASM_URL: string = import.meta.env.VITE_ENGINE_WASM || GLUE_URL;
 export const PROGRAMS = ["ffmpeg", "gifski"] as const;
 
@@ -23,11 +23,17 @@ const FFMPEG_FIRST = ["-filter_threads", "1", "-filter_complex_threads", "1"];
 // their time contending to start them.
 const ONE_CPU = ["-cpucount", "1"];
 
+// A Mark preview's runs peak under 200 MB (a 4K portrait frame at 1280 px
+// under a large SVG logo), so their memories declare 512 MB rather than the
+// build's 4 GB (wasm/Dockerfile): past a page's first 8 memories, which take
+// 4 GB whatever they declare, eight of these fit where one of 4 GB would.
+const PREVIEW_PAGES = (512 * 2 ** 20) / 2 ** 16;
+
 // The job's own directory; everything it writes is under here.
 export const ROOT = "/work";
 
-// MAXIMUM_MEMORY in wasm/Dockerfile, less the share kept for what a run's
-// filters hold.
+// ffmpeg's MAXIMUM_MEMORY in wasm/Dockerfile, less the share kept for what a
+// run's filters hold.
 export const HEAP = 0.85 * 4 * 2 ** 30;
 
 type Node = { mode: number; contents: Uint8Array<ArrayBuffer> | null; usedBytes: number };
@@ -41,15 +47,19 @@ type Instance = {
     chdir(dir: string): void;
   };
   callMain(args: string[]): void;
+  // Ends the run's threads where they are (wasm/quit.js).
+  quit(): void;
 };
 type Factory = (settings: object) => Promise<Instance>;
 
-// Each run's memory takes address space a page has little of: WebKit sets
-// aside 4 GB per memory from 64 GB on a Mac and 16 GB on iOS, Chrome allows
-// about 125. A run that finds none waits for one of the job's runs to end,
-// and the job then keeps to as many at once as fit. An ended run's memory
-// comes back once collected, which a failed start sets off: a run that finds
-// none while none of the job's are going tries again shortly.
+// Each run's memory takes address space a page has little of: Safari 26 on a
+// Mac sets aside 4 GB for each of a page's first 8 memories, then each one's
+// declared maximum, from about 60 GB (15 memories of 4 GB, 22 of 2 GB, 64 of
+// 512 MB); Chrome allows about 125 of 4 GB. A run that finds none waits for
+// one of the job's runs to end, and the job then keeps to as many at once as
+// fit. An ended run's memory comes back once collected, which a failed start
+// sets off: a run that finds none while none of the job's are going tries
+// again shortly.
 const RETRY_MS = 20;
 const TRIES = 50;
 let running = 0;
@@ -69,6 +79,18 @@ async function start(factory: Factory, settings: object): Promise<Instance> {
       else await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
     }
   }
+}
+
+// A job stopped, or failed, while runs are going ends them before its worker
+// goes: Safari keeps a terminated worker's threads that are in WebAssembly,
+// and their run's memory, for good.
+const going = new Set<Instance>();
+let stopped = false;
+
+export function stop() {
+  stopped = true;
+  for (const instance of going) instance.quit();
+  going.clear();
 }
 
 function lend({ FS }: Instance) {
@@ -119,7 +141,7 @@ function lines(onLine?: (line: string) => void) {
 
 // `modules`: compiled once by the page (index.ts) and handed to each job's worker.
 export const exec =
-  (modules: Record<string, WebAssembly.Module>, oneCpu = false): Exec =>
+  (modules: Record<string, WebAssembly.Module>, preview = false): Exec =>
   async (command, args, { cwd = ROOT, onLine }) => {
     const { default: factory }: { default: Factory } = await import(
       /* @vite-ignore */ `${GLUE_URL}/${command}.mjs`
@@ -146,6 +168,8 @@ export const exec =
         WebAssembly.instantiate(wasm, imports).then((instance) => ready(instance, wasm), fail);
         return {};
       },
+      // Pages; absent, the build's own maximum.
+      maximumPages: preview ? PREVIEW_PAGES : undefined,
       stdout: stdout.write,
       stderr: stderr.write,
       onExit: exit,
@@ -156,12 +180,18 @@ export const exec =
       },
     });
     const instance = await Promise.race([starting, unstartable]);
+    if (stopped) {
+      instance.quit();
+      throw new Error("Stopped");
+    }
+    going.add(instance);
     const lent = lend(instance);
     instance.FS.chdir(cwd);
     instance.callMain(
-      command === "ffmpeg" ? [...(oneCpu ? ONE_CPU : []), ...FFMPEG_FIRST, ...args] : args,
+      command === "ffmpeg" ? [...(preview ? ONE_CPU : []), ...FFMPEG_FIRST, ...args] : args,
     );
     const code = await exited;
+    going.delete(instance);
     running--;
     ended.resolve();
     ended = Promise.withResolvers();

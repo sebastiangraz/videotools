@@ -75,7 +75,11 @@ export async function runEngine(
       worker.postMessage({ ...request, modules });
     });
   } finally {
-    if (signal?.aborted) worker.terminate();
+    // A stopped job's runs end first (exec.ts), then its worker.
+    if (signal?.aborted) {
+      worker.onmessage = ({ data }) => data === "stopped" && worker.terminate();
+      worker.postMessage("stop");
+    }
     setTimeout(
       () => {
         worker.terminate();
