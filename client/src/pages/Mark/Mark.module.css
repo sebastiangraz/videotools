@@ -196,11 +196,18 @@
 .markPosition {
   grid-area: 1 / 2 / -1;
   grid-template-columns: subgrid;
+  /* A square spanning rows 2–5. Its width is spelled out because Safari sizes the auto
+     column before the stretch, so an aspect-ratio width spilled over Size and Filter. Rows
+     2–5 are two toggle groups (2.5rem), a label (1lh at --font-sm), the 0.5rem spacer and
+     three 0.5rem gaps. */
   & > :last-child {
     grid-row: 2 / -1;
     align-self: stretch;
     justify-self: end;
     padding: 0.75rem;
+    font-size: var(--font-sm);
+    width: calc(2 * 2.5rem + 1lh + 4 * 0.5rem);
+    aspect-ratio: auto;
   }
   @media (max-width: 480px) {
     grid-area: 7 / 1 / span 2;
@@ -211,6 +218,8 @@
       align-self: start;
       justify-self: start;
       padding: 0.5rem;
+      width: 5rem;
+      aspect-ratio: 1;
     }
   }
 }
