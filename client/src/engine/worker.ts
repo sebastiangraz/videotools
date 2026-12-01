@@ -22,7 +22,7 @@ export type EngineRequest =
       };
     };
 
-type EngineJob = EngineRequest & { modules: Record<string, WebAssembly.Module> };
+type EngineJob = EngineRequest & { programs: Record<string, ArrayBuffer> };
 
 // A tool's one result, or a preview per frame. An InputError keeps its code;
 // any other error is its name and text (ffmpeg's whole log, say).
@@ -33,7 +33,7 @@ export type EngineProgress = { progress: number };
 
 async function run(job: EngineJob): Promise<File[]> {
   await fs.mkdir(workDir);
-  const ff = new FFmpeg("ffmpeg", "gifski", resvgUrl, exec(job.modules, "preview" in job), HEAP);
+  const ff = new FFmpeg("ffmpeg", "gifski", resvgUrl, exec(job.programs, "preview" in job), HEAP);
   ff.onProgress = (progress) => postMessage({ progress } satisfies EngineProgress);
   const write = async (file: string, blob: Blob) =>
     fs.writeFile(file, new Uint8Array(await blob.arrayBuffer()));

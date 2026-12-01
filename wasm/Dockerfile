@@ -102,11 +102,15 @@ RUN emconfigure ./configure \
         -sENVIRONMENT=web,worker,node -sEXPORTED_RUNTIME_METHODS=FS,callMain --post-js=/src/quit.js" \
     || (tail -50 ffbuild/config.log; exit 1)
 # A run's memory may declare less than MAXIMUM_MEMORY (exec.ts: a Mark
-# preview's), as the module takes any shared memory up to it.
+# preview's), as the module takes any shared memory up to it. The glue makes
+# a run's thread pool before its memory, so a start the page has no memory
+# for would leave four idle threads to each try: made after, it makes none.
 RUN emmake make -j"$(nproc)" ffmpeg_g && mkdir /dist \
     && sed -e s/ffmpeg_g.wasm/ffmpeg.wasm/g -e 's/"ffmpeg_g"/"ffmpeg.mjs"/g' \
       -e 's/maximum:\([0-9]*\),shared:true/maximum:Module["maximumPages"]??\1,shared:true/' \
-      ffmpeg_g > /dist/ffmpeg.mjs && grep -q maximumPages /dist/ffmpeg.mjs && cp ffmpeg_g.wasm /dist/ffmpeg.wasm
+      -e 's/PThread\.init();//' -e 's/updateMemoryViews()})();/&PThread.init();/' \
+      ffmpeg_g > /dist/ffmpeg.mjs && grep -q maximumPages /dist/ffmpeg.mjs \
+    && grep -q 'updateMemoryViews()})();PThread.init();' /dist/ffmpeg.mjs && cp ffmpeg_g.wasm /dist/ffmpeg.wasm
 
 # Its threads are std threads, so std is rebuilt with atomics (nightly only).
 FROM quit AS gifski
@@ -127,7 +131,11 @@ RUN RUSTFLAGS="-C target-feature=+atomics,+bulk-memory,+mutable-globals,+simd128
       -C link-args=-sEXPORTED_RUNTIME_METHODS=FS,callMain -C link-args=--post-js=/src/quit.js" \
     $HOME/.cargo/bin/cargo build --locked --release -Zbuild-std=std,panic_unwind \
       --target wasm32-unknown-emscripten --bin gifski
-RUN mkdir /dist && sed 's/"gifski.js"/"gifski.mjs"/g' target/wasm32-unknown-emscripten/release/gifski.js > /dist/gifski.mjs \
+# Its thread pool after its memory, as ffmpeg's.
+RUN mkdir /dist && sed -e 's/"gifski.js"/"gifski.mjs"/g' \
+      -e 's/PThread\.init();//' -e 's/updateMemoryViews()})();/&PThread.init();/' \
+      target/wasm32-unknown-emscripten/release/gifski.js > /dist/gifski.mjs \
+      && grep -q 'updateMemoryViews()})();PThread.init();' /dist/gifski.mjs \
       && cp target/wasm32-unknown-emscripten/release/gifski.wasm /dist/
 
 FROM scratch

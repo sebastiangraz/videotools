@@ -9,7 +9,7 @@ import { dirs, files } from "./fs";
 // worker script. The .wasm can come from any host that sends CORS headers.
 // Browsers keep both for good (vercel.json, index.ts), so the folder is named
 // after its files (index.test.ts).
-export const GLUE_URL = "/engine/2553be01";
+export const GLUE_URL = "/engine/f3911013";
 export const WASM_URL: string = import.meta.env.VITE_ENGINE_WASM || GLUE_URL;
 export const PROGRAMS = ["ffmpeg", "gifski"] as const;
 
@@ -32,12 +32,13 @@ const PREVIEW_PAGES = (512 * 2 ** 20) / 2 ** 16;
 // Safari runs WebAssembly interpreted at first and compiles a function once
 // it runs hot, for the thread that found it hot; if that thread's worker ends
 // before the compile is done, the compile is dropped and the function stays
-// interpreted for good, in every run of that module (WebKit's IPInt tier-up
-// is left "Compiling"). A preview's runs end within a second, at times
-// mid-compile, and its graph then took minutes. So a preview run's threads
-// are held, idle, until the job's worker ends (wasm/quit.js), and each job
-// compiles a module of its own (index.ts). A held run keeps its memory until
-// then: a preview's runs, of 512 MB, fit; a tool job's, of 4 GB, would not.
+// interpreted for good, in every instance of that module (WebKit's IPInt
+// tier-up is left "Compiling"): a Mark preview's graph then took minutes. A
+// run's threads end with it, at times mid-compile, so each run compiles a
+// module of its own (tens of ms) that no later run takes up. Keeping a run's
+// threads until the module's last run instead keeps its memory too, and
+// Safari ends a held job's hundred or so threads, and frees their memory,
+// only seconds after its worker: Mark previews ran out of memory.
 
 // The job's own directory; everything it writes is under here.
 export const ROOT = "/work";
@@ -67,26 +68,29 @@ type Factory = (settings: object) => Promise<Instance>;
 // declared maximum, from about 60 GB (15 memories of 4 GB, 22 of 2 GB, 64 of
 // 512 MB); Chrome allows about 125 of 4 GB. A run that finds none waits for
 // one of the job's runs to end, and the job then keeps to as many at once as
-// fit. An ended run's memory comes back once collected, which a failed start
-// sets off: a run that finds none while none of the job's are going tries
-// again shortly.
-const RETRY_MS = 20;
-const TRIES = 50;
+// fit. An ended run's memory comes back once its threads are gone, which in
+// Safari can take seconds (each first waits out its WebAssembly compiles),
+// and it is collected, which a failed start sets off: a run that finds none
+// while none of the job's are going tries again, less and less often, for a
+// while.
+const RETRY_MS = { first: 20, most: 500 };
+const PATIENCE_MS = 10_000;
 let running = 0;
 let room = Infinity;
 let ended = Promise.withResolvers<void>();
 
 async function start(factory: Factory, settings: object): Promise<Instance> {
-  for (let tries = 1; ; tries++) {
+  const since = performance.now();
+  for (let retry = RETRY_MS.first; ; retry = Math.min(2 * retry, RETRY_MS.most)) {
     while (running >= room) await ended.promise;
     running++;
     try {
       return await factory(settings);
     } catch (err) {
       running--;
-      if (!(err instanceof RangeError) || tries === TRIES) throw err;
+      if (!(err instanceof RangeError) || performance.now() - since > PATIENCE_MS) throw err;
       if (running) room = running;
-      else await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
+      else await new Promise((resolve) => setTimeout(resolve, retry));
     }
   }
 }
@@ -149,15 +153,15 @@ function lines(onLine?: (line: string) => void) {
   };
 }
 
-// `modules`: compiled once by the page (index.ts) and handed to each job's worker.
+// `programs`: each program's .wasm, read by the page (index.ts) for the job.
 export const exec =
-  (modules: Record<string, WebAssembly.Module>, preview = false): Exec =>
+  (programs: Record<string, ArrayBuffer>, preview = false): Exec =>
   async (command, args, { cwd = ROOT, onLine }) => {
+    const started = performance.now();
     const { default: factory }: { default: Factory } = await import(
       /* @vite-ignore */ `${GLUE_URL}/${command}.mjs`
     );
-    const wasm = modules[command];
-    const started = performance.now();
+    const wasm = await WebAssembly.compile(programs[command]);
     const stdout = lines(onLine);
     const stderr = lines(onLine);
     let aborted = "";
@@ -180,7 +184,6 @@ export const exec =
       },
       // Pages; absent, the build's own maximum.
       maximumPages: preview ? PREVIEW_PAGES : undefined,
-      holdThreads: preview,
       stdout: stdout.write,
       stderr: stderr.write,
       onExit: exit,

@@ -16,8 +16,9 @@ it("names the engine folder after its files", async () => {
 
 it("stops a queued job at once and hands its turn on in order", async () => {
   vi.useFakeTimers();
-  vi.stubGlobal("caches", { open: async () => ({ match: async () => ({}) }) });
-  vi.spyOn(WebAssembly, "compileStreaming").mockResolvedValue({} as WebAssembly.Module);
+  vi.stubGlobal("caches", {
+    open: async () => ({ match: async () => ({ arrayBuffer: async () => new ArrayBuffer(0) }) }),
+  });
   const workers: Worker[] = [];
   vi.stubGlobal(
     "Worker",

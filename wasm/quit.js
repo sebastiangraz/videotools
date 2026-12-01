@@ -17,12 +17,6 @@ if (!ENVIRONMENT_IS_PTHREAD) {
       const waiting = Atomics.or(heap, (thread + 116) >>> 2, 1) & ~1;
       if (waiting) Atomics.notify(heap, waiting >>> 2);
     }
-    // Module.holdThreads: the threads, back in their event loops, are left
-    // for the job's worker to end (exec.ts).
-    if (Module.holdThreads) {
-      for (const worker of [...Object.values(PThread.pthreads), ...PThread.unusedWorkers])
-        worker.terminate = () => {};
-    }
     terminateAllThreads();
   };
   // Ends a run that is going, for a stopped job (client/src/engine/exec.ts).
