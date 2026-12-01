@@ -22,8 +22,6 @@ async function compile(url: string): Promise<WebAssembly.Module> {
   return WebAssembly.compileStreaming(response);
 }
 
-let compiled: Promise<Record<string, WebAssembly.Module>> | undefined;
-
 // Jobs take turns. A page is granted only a few dozen WebAssembly memories,
 // each ffmpeg run takes one, and a worker hands its runs' back when it ends:
 // the next job starts once the last one's worker has.
@@ -44,15 +42,10 @@ export async function runEngine(
   const stopped = new Promise<never>((_, reject) =>
     signal?.addEventListener("abort", () => reject(signal.reason), { once: true }),
   );
-  compiled ??= Promise.all(
+  // Its own modules: a module Safari has left interpreted stays so (exec.ts).
+  const compiled = Promise.all(
     PROGRAMS.map(async (name) => [name, await compile(`${WASM_URL}/${name}.wasm`)] as const),
-  )
-    .then(Object.fromEntries)
-    // A failed download is tried again by the next run.
-    .catch((err: unknown) => {
-      compiled = undefined;
-      throw err;
-    });
+  ).then(Object.fromEntries);
   const modules = await Promise.race([compiled, stopped]);
   const turn = last;
   const { promise, resolve: ended } = Promise.withResolvers<void>();

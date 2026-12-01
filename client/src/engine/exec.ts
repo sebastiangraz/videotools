@@ -9,7 +9,7 @@ import { dirs, files } from "./fs";
 // worker script. The .wasm can come from any host that sends CORS headers.
 // Browsers keep both for good (vercel.json, index.ts), so the folder is named
 // after its files (index.test.ts).
-export const GLUE_URL = "/engine/2cc8306a";
+export const GLUE_URL = "/engine/2553be01";
 export const WASM_URL: string = import.meta.env.VITE_ENGINE_WASM || GLUE_URL;
 export const PROGRAMS = ["ffmpeg", "gifski"] as const;
 
@@ -28,6 +28,16 @@ const ONE_CPU = ["-cpucount", "1"];
 // build's 4 GB (wasm/Dockerfile): past a page's first 8 memories, which take
 // 4 GB whatever they declare, eight of these fit where one of 4 GB would.
 const PREVIEW_PAGES = (512 * 2 ** 20) / 2 ** 16;
+
+// Safari runs WebAssembly interpreted at first and compiles a function once
+// it runs hot, for the thread that found it hot; if that thread's worker ends
+// before the compile is done, the compile is dropped and the function stays
+// interpreted for good, in every run of that module (WebKit's IPInt tier-up
+// is left "Compiling"). A preview's runs end within a second, at times
+// mid-compile, and its graph then took minutes. So a preview run's threads
+// are held, idle, until the job's worker ends (wasm/quit.js), and each job
+// compiles a module of its own (index.ts). A held run keeps its memory until
+// then: a preview's runs, of 512 MB, fit; a tool job's, of 4 GB, would not.
 
 // The job's own directory; everything it writes is under here.
 export const ROOT = "/work";
@@ -170,6 +180,7 @@ export const exec =
       },
       // Pages; absent, the build's own maximum.
       maximumPages: preview ? PREVIEW_PAGES : undefined,
+      holdThreads: preview,
       stdout: stdout.write,
       stderr: stderr.write,
       onExit: exit,
