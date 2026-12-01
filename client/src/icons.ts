@@ -949,10 +949,13 @@ export const playIcons = (canvas: HTMLCanvasElement, failed: () => void) => {
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let last: number | undefined;
     let drawn = "";
+    // The empty canvas, going like an icon as the first comes in.
+    let blank = 1;
     const draw = (now: number) => {
       request = requestAnimationFrame(draw);
       const step = still ? 1 : (now - (last ?? now)) / 1000 / TRANSITION;
       last = now;
+      if (shown.length) blank = Math.max(blank - step, 0);
       for (const entry of shown) {
         entry.start ??= now;
         const coming = entry === shown.at(-1);
@@ -1053,10 +1056,10 @@ export const playIcons = (canvas: HTMLCanvasElement, failed: () => void) => {
         });
         return [(x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, box[4]];
       };
-      // The keys mix into one, each over the ones before by its share so far,
-      // eased so a lone morph follows the curve.
+      // The keys mix into one, each over the ones before (the first over the
+      // blank) by its share so far, eased so a lone morph follows the curve.
       const weights = shown.map((entry) => ease(entry.show));
-      let total = 0;
+      let total = blank;
       const shares = shown.map(({ show }) => ease(show / (total += show) || 0));
       const keys = shown.map((entry) => snap(entry.icon.key));
       const key = keys.reduce((key, box, i) => mix(key, box, shares[i]), keys[0]);
