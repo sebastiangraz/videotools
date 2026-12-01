@@ -44,6 +44,33 @@ type Instance = {
 };
 type Factory = (settings: object) => Promise<Instance>;
 
+// Each run's memory takes address space a page has little of: WebKit sets
+// aside 4 GB per memory from 64 GB on a Mac and 16 GB on iOS, Chrome allows
+// about 125. A run that finds none waits for one of the job's runs to end,
+// and the job then keeps to as many at once as fit. An ended run's memory
+// comes back once collected, which a failed start sets off: a run that finds
+// none while none of the job's are going tries again shortly.
+const RETRY_MS = 20;
+const TRIES = 50;
+let running = 0;
+let room = Infinity;
+let ended = Promise.withResolvers<void>();
+
+async function start(factory: Factory, settings: object): Promise<Instance> {
+  for (let tries = 1; ; tries++) {
+    while (running >= room) await ended.promise;
+    running++;
+    try {
+      return await factory(settings);
+    } catch (err) {
+      running--;
+      if (!(err instanceof RangeError) || tries === TRIES) throw err;
+      if (running) room = running;
+      else await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
+    }
+  }
+}
+
 function lend({ FS }: Instance) {
   for (const dir of dirs) FS.mkdirTree(dir);
   const lent = new Map(files);
@@ -107,7 +134,7 @@ export const exec =
     // The glue waits on `ready` alone: an instance that fails to start fails
     // the run rather than leaving it waiting for good.
     const { promise: unstartable, reject: fail } = Promise.withResolvers<never>();
-    const starting = factory({
+    const starting = start(factory, {
       instantiateWasm(
         imports: WebAssembly.Imports,
         ready: (instance: WebAssembly.Instance, module: WebAssembly.Module) => void,
@@ -135,6 +162,9 @@ export const exec =
       command === "ffmpeg" ? [...(oneCpu ? ONE_CPU : []), ...FFMPEG_FIRST, ...args] : args,
     );
     const code = await exited;
+    running--;
+    ended.resolve();
+    ended = Promise.withResolvers();
     takeBack(instance.FS, lent);
     for (const [file, data] of lent) if (files.get(file) === data) files.delete(file);
     const heap = (memory?.buffer.byteLength ?? 0) / 2 ** 20;
