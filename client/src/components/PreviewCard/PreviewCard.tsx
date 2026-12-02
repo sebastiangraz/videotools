@@ -9,7 +9,7 @@ import styles from "./PreviewCard.module.css";
 
 type PositionerProps = Pick<
   PreviewCardPositionerProps,
-  "anchor" | "side" | "align" | "sideOffset" | "alignOffset" | "collisionAvoidance"
+  "anchor" | "side" | "align" | "sideOffset" | "alignOffset" | "sticky" | "collisionAvoidance"
 >;
 
 // The card without a root, for use under a Base UI PreviewCard.Root:

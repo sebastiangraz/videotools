@@ -43,7 +43,8 @@ const centerOverAnchor = (
 // Where every message shows (see messageStore.ts): one card over `anchor`,
 // the layout's title, so it never moves whatever it shows. It is open while
 // a <Message> is up or a MessageTrigger is hovered or focused; the message
-// wins, so it stays put until it is gone.
+// wins, so it stays put until it is gone. A message, unlike an excerpt,
+// sticks to the top of the window once the page scrolls past it.
 export const MessageArea = ({ anchor }: { anchor: RefObject<HTMLElement | null> }) => {
   const { active, message } = useSyncExternalStore(messages.subscribe, messages.getSnapshot);
   const [triggered, setTriggered] = useState(false);
@@ -86,8 +87,9 @@ export const MessageArea = ({ anchor }: { anchor: RefObject<HTMLElement | null> 
             align="start"
             sideOffset={(data) => centerOverAnchor(data, body.current)}
             alignOffset={-2}
+            sticky
             collisionAvoidance={{
-              side: "none",
+              side: triggerShown ? "none" : "shift",
               align: "none",
               fallbackAxisSide: "none",
             }}
