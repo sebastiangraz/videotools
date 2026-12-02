@@ -1,5 +1,5 @@
 /* Size and place are the PreviewCard's; the background covers the title
-   underneath. The transitions repeat the PreviewCard's to add the colour. */
+   underneath. The transitions repeat the PreviewCard's to add the unfold. */
 :root {
   --error-bg: color-mix(in srgb, var(--error) 5%, var(--bg));
 }
@@ -16,20 +16,23 @@
   transition:
     opacity 150ms,
     translate 150ms,
-    background-color var(--unfold),
     padding var(--unfold),
     border-radius var(--unfold);
 }
 
-/* Stuck to the top of the window, it lies over the page, so it takes the
-   unfolded card's ground. */
+.expanded {
+  composes: input from global;
+}
+
+.stuck {
+  composes: input from global;
+}
+
 .expanded,
 .stuck {
   padding: var(--radius);
-  border-radius: var(--radius);
-  background-color: var(--bg-1);
   &.error {
-    background-color: var(--error-bg);
+    --input-bg-2: var(--error-bg);
   }
 }
 
