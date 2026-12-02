@@ -22,6 +22,11 @@ const answerSrc = (proto: object, event: string) => {
 export const stubMediaLoading = (outcome: "decodes" | "fails") => {
   vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
   answerSrc(HTMLMediaElement.prototype, outcome === "decodes" ? "loadeddata" : "error");
+  stubProperties(HTMLVideoElement.prototype, {
+    requestVideoFrameCallback: {
+      value: (shown: () => void) => outcome === "decodes" && queueMicrotask(shown),
+    },
+  });
 };
 
 export const stubProperties = (proto: object, stubs: Record<string, PropertyDescriptor>) => {

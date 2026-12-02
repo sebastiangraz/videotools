@@ -38,16 +38,25 @@ const openVideo = async (file: File): Promise<FrameSource> => {
     URL.revokeObjectURL(url);
   };
   try {
-    const ready = new Promise<void>((resolve, reject) => {
-      video.addEventListener("loadeddata", () => resolve(), { once: true });
+    // Ready at the first frame shown: Safari can fire loadeddata before it has
+    // one to draw (a blank first frame). Without video there is none to wait for.
+    await new Promise<void>((resolve, reject) => {
+      video.addEventListener(
+        "loadeddata",
+        () => {
+          if (!video.videoWidth) resolve();
+        },
+        { once: true },
+      );
       video.addEventListener(
         "error",
         () => reject(new Error("The browser can't decode this file")),
         { once: true },
       );
+      video.src = url;
+      // Asked for at once: Chrome and Firefox call back only for a later frame.
+      video.requestVideoFrameCallback(() => resolve());
     });
-    video.src = url;
-    await ready;
   } catch (err) {
     close();
     throw err;
