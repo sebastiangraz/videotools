@@ -1,4 +1,12 @@
-import { ReactNode, RefObject, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  ReactNode,
+  RefObject,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   PreviewCard as BasePreviewCard,
   type PreviewCardTriggerProps,
@@ -40,6 +48,9 @@ const centerOverAnchor = (
   return -(anchor.height + positioner.height - below) / 2;
 };
 
+// How far below the top of the window a stuck message sits.
+const STUCK_GAP = 10;
+
 // Where every message shows (see messageStore.ts): one card over `anchor`,
 // the layout's title, so it never moves whatever it shows. It is open while
 // a <Message> is up or a MessageTrigger is hovered or focused; the message
@@ -60,6 +71,20 @@ export const MessageArea = ({
   const [expanded, setExpanded] = useState(false);
   if (expanded && !message) setExpanded(false);
   const body = useRef<HTMLDivElement>(null);
+  // The card sits at its stuck spot, so Base UI holds it there: it pokes out
+  // of the window with its top edge moved a pixel below that spot.
+  const [pinned, setPinned] = useState(false);
+  const watchPin = useCallback((card: HTMLDivElement) => {
+    const observer = new IntersectionObserver(([entry]) => setPinned(entry.intersectionRatio < 1), {
+      rootMargin: `-${STUCK_GAP + 1}px 0px 0px`,
+      threshold: 1,
+    });
+    observer.observe(card);
+    return () => {
+      observer.disconnect();
+      setPinned(false);
+    };
+  }, []);
 
   // A message that goes while a trigger holds the card open hands over to
   // it, and must not come back when the card closes.
@@ -89,11 +114,12 @@ export const MessageArea = ({
         const sticks = sticky && !triggerShown;
         return (
           <PreviewCardPopup
+            ref={watchPin}
             popupClassName={cx(
               styles.message,
               error && styles.error,
               expanded && styles.expanded,
-              sticks && styles.sticks,
+              sticks && pinned && styles.stuck,
             )}
             anchor={anchor}
             side="bottom"
@@ -101,6 +127,7 @@ export const MessageArea = ({
             sideOffset={(data) => centerOverAnchor(data, body.current)}
             alignOffset={-2}
             sticky
+            collisionPadding={STUCK_GAP}
             collisionAvoidance={{
               side: sticks ? "shift" : "none",
               align: "none",
