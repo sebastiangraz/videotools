@@ -113,14 +113,16 @@ const openImage = async (file: File): Promise<FrameSource> => {
   }
 
   // Frame end times (s). GIF delays vary per frame, so this needs a lazy pass
-  // over every frame.
+  // over every frame. Summed durations: Safari stamps every frame at 0.
   let ends: Promise<number[]> | undefined;
   const frameEnds = () =>
     (ends ??= (async () => {
       const times: number[] = [];
+      let end = 0;
       for (let i = 0; i < count; i++) {
         const { image } = await decoder.decode({ frameIndex: i });
-        times.push(((image.timestamp ?? 0) + (image.duration ?? 0)) / 1e6);
+        end += image.duration ?? 0;
+        times.push(end / 1e6);
         image.close();
       }
       return times;

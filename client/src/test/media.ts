@@ -76,7 +76,8 @@ export const stubImageDecoder = (
       return {
         image: {
           frameIndex,
-          timestamp: frameIndex * frameMs * 1000,
+          // As Safari has it; Chrome sums the durations before
+          timestamp: 0,
           duration: frameMs * 1000,
           displayWidth: width,
           displayHeight: height,
