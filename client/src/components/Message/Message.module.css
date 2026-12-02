@@ -16,7 +16,6 @@
   transition:
     opacity 150ms,
     translate 150ms,
-    visibility 150ms,
     background-color var(--unfold),
     padding var(--unfold),
     border-radius var(--unfold);
@@ -25,7 +24,7 @@
 /* Stuck to the top of the window (the title is scrolled away), it lies over
    the page, so it takes the unfolded card's ground. */
 .expanded,
-[data-anchor-hidden] > .message {
+[data-anchor-hidden] > .sticks {
   padding: var(--radius);
   border-radius: var(--radius);
   background-color: var(--bg-1);

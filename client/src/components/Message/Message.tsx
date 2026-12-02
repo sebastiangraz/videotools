@@ -44,13 +44,14 @@ const centerOverAnchor = (
 // the layout's title, so it never moves whatever it shows. It is open while
 // a <Message> is up or a MessageTrigger is hovered or focused; the message
 // wins, so it stays put until it is gone. A message, unlike an excerpt,
-// sticks to the top of the window once the page scrolls past it.
+// sticks to the top of the window once the page scrolls past it, unless
+// `sticky` is off.
 export const MessageArea = ({
   anchor,
-  className,
+  sticky = true,
 }: {
   anchor: RefObject<HTMLElement | null>;
-  className?: string;
+  sticky?: boolean;
 }) => {
   const { active, message } = useSyncExternalStore(messages.subscribe, messages.getSnapshot);
   const [triggered, setTriggered] = useState(false);
@@ -85,13 +86,14 @@ export const MessageArea = ({
         // payload, so that alone doesn't tell a trigger's excerpt is shown).
         const triggerShown = !active && (triggered || !message);
         const error = !triggerShown && message?.kind === "error";
+        const sticks = sticky && !triggerShown;
         return (
           <PreviewCardPopup
             popupClassName={cx(
               styles.message,
               error && styles.error,
               expanded && styles.expanded,
-              className,
+              sticks && styles.sticks,
             )}
             anchor={anchor}
             side="bottom"
@@ -100,7 +102,7 @@ export const MessageArea = ({
             alignOffset={-2}
             sticky
             collisionAvoidance={{
-              side: triggerShown ? "none" : "shift",
+              side: sticks ? "shift" : "none",
               align: "none",
               fallbackAxisSide: "none",
             }}

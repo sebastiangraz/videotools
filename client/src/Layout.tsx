@@ -78,6 +78,8 @@ export const Layout = () => {
     localStorage.setItem("settings", JSON.stringify(settings));
     document.documentElement.toggleAttribute("data-theme-invert", settings.themeInvert);
   }, [settings]);
+  // Open settings lie where a stuck message would, so messages stay put.
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const systemDark = matchMedia("(prefers-color-scheme: dark)").matches;
   const icon: Icon | undefined = ICONS[tool as ToolId];
 
@@ -95,7 +97,7 @@ export const Layout = () => {
               dev
             </span>
           </h1>
-          <MessageArea anchor={titleRef} className={styles.message} />
+          <MessageArea anchor={titleRef} sticky={!settingsOpen} />
           {icon && <ToolIcon icon={icon} />}
         </header>
 
@@ -123,6 +125,7 @@ export const Layout = () => {
             </MessageTrigger>
           ))}
           <Popover
+            onOpenChange={setSettingsOpen}
             trigger={
               <button type="button" aria-label="Settings" className={styles.settingsTrigger}>
                 <span aria-hidden="true" className={cx(form.label, styles.settingsLabel)}>
