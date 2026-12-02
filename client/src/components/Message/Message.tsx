@@ -1,4 +1,12 @@
-import { ReactNode, RefObject, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  ReactNode,
+  RefObject,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   PreviewCard as BasePreviewCard,
   type PreviewCardTriggerProps,
@@ -40,11 +48,22 @@ const centerOverAnchor = (
   return -(anchor.height + positioner.height - below) / 2;
 };
 
+// How far below the top of the window a stuck message sits.
+const STUCK_GAP = 10;
+
 // Where every message shows (see messageStore.ts): one card over `anchor`,
 // the layout's title, so it never moves whatever it shows. It is open while
 // a <Message> is up or a MessageTrigger is hovered or focused; the message
-// wins, so it stays put until it is gone.
-export const MessageArea = ({ anchor }: { anchor: RefObject<HTMLElement | null> }) => {
+// wins, so it stays put until it is gone. A message, unlike an excerpt,
+// sticks to the top of the window once the page scrolls past it, unless
+// `sticky` is off.
+export const MessageArea = ({
+  anchor,
+  sticky = true,
+}: {
+  anchor: RefObject<HTMLElement | null>;
+  sticky?: boolean;
+}) => {
   const { active, message } = useSyncExternalStore(messages.subscribe, messages.getSnapshot);
   const [triggered, setTriggered] = useState(false);
   // The body is unfolded. A click on the message, links aside, toggles it; a
@@ -52,6 +71,20 @@ export const MessageArea = ({ anchor }: { anchor: RefObject<HTMLElement | null> 
   const [expanded, setExpanded] = useState(false);
   if (expanded && !message) setExpanded(false);
   const body = useRef<HTMLDivElement>(null);
+  // The card sits at its stuck spot, so Base UI holds it there: it pokes out
+  // of the window with its top edge moved a pixel below that spot.
+  const [pinned, setPinned] = useState(false);
+  const watchPin = useCallback((card: HTMLDivElement) => {
+    const observer = new IntersectionObserver(([entry]) => setPinned(entry.intersectionRatio < 1), {
+      rootMargin: `-${STUCK_GAP + 1}px 0px 0px`,
+      threshold: 1,
+    });
+    observer.observe(card);
+    return () => {
+      observer.disconnect();
+      setPinned(false);
+    };
+  }, []);
 
   // A message that goes while a trigger holds the card open hands over to
   // it, and must not come back when the card closes.
@@ -78,16 +111,25 @@ export const MessageArea = ({ anchor }: { anchor: RefObject<HTMLElement | null> 
         // payload, so that alone doesn't tell a trigger's excerpt is shown).
         const triggerShown = !active && (triggered || !message);
         const error = !triggerShown && message?.kind === "error";
+        const sticks = sticky && !triggerShown;
         return (
           <PreviewCardPopup
-            popupClassName={cx(styles.message, error && styles.error, expanded && styles.expanded)}
+            ref={watchPin}
+            popupClassName={cx(
+              styles.message,
+              error && styles.error,
+              expanded && styles.expanded,
+              sticks && pinned && styles.stuck,
+            )}
             anchor={anchor}
             side="bottom"
             align="start"
             sideOffset={(data) => centerOverAnchor(data, body.current)}
             alignOffset={-2}
+            sticky
+            collisionPadding={STUCK_GAP}
             collisionAvoidance={{
-              side: "none",
+              side: sticks ? "shift" : "none",
               align: "none",
               fallbackAxisSide: "none",
             }}

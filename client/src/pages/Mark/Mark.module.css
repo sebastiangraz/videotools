@@ -167,17 +167,59 @@
   color: var(--fg);
 }
 
-.markPosition {
-  display: flex;
-  flex: none;
-  align-items: center;
-  align-self: center;
+.markControls {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: auto auto 0.5rem auto auto;
+  row-gap: 0.5rem;
+  column-gap: 1.5rem;
   @media (max-width: 480px) {
-    order: -1;
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto 0.5rem auto auto 0.5rem auto auto;
+  }
+}
+
+.markSize,
+.markFilter,
+.markPosition {
+  display: grid;
+  grid-template-rows: subgrid;
+}
+
+.markSize {
+  grid-area: 1 / 1 / span 2;
+}
+.markFilter {
+  grid-area: 4 / 1 / span 2;
+}
+
+.markPosition {
+  grid-area: 1 / 2 / -1;
+  grid-template-columns: subgrid;
+  /* A square spanning rows 2–5. Its width is spelled out because Safari sizes the auto
+     column before the stretch, so an aspect-ratio width spilled over Size and Filter. Rows
+     2–5 are two toggle groups (2.5rem), a label (1lh at --font-sm), the 0.5rem spacer and
+     three 0.5rem gaps. */
+  & > :last-child {
+    grid-row: 2 / -1;
+    align-self: stretch;
+    justify-self: end;
+    padding: 0.75rem;
+    font-size: var(--font-sm);
+    width: calc(2 * 2.5rem + 1lh + 4 * 0.5rem);
+    aspect-ratio: auto;
+  }
+  @media (max-width: 480px) {
+    grid-area: 7 / 1 / span 2;
+    & > * {
+      width: 5rem;
+    }
     & > :last-child {
-      --gap: 1rem;
+      align-self: start;
+      justify-self: start;
       padding: 0.5rem;
-      min-height: 7rem;
+      width: 5rem;
+      aspect-ratio: 1;
     }
   }
 }

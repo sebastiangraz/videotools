@@ -6,7 +6,7 @@ import type { EngineProgress, EngineRequest, EngineResult } from "./worker";
 
 // Kept across visits by the Cache API; a new build gets a new URL, and
 // replaces the build it follows.
-async function compile(url: string): Promise<WebAssembly.Module> {
+async function download(url: string): Promise<ArrayBuffer> {
   const cache = await caches.open("engine");
   let response = await cache.match(url);
   if (!response) {
@@ -19,10 +19,8 @@ async function compile(url: string): Promise<WebAssembly.Module> {
     for (const old of await cache.keys()) if (old.url.endsWith(name)) await cache.delete(old);
     await cache.put(url, response.clone());
   }
-  return WebAssembly.compileStreaming(response);
+  return response.arrayBuffer();
 }
-
-let compiled: Promise<Record<string, WebAssembly.Module>> | undefined;
 
 // Jobs take turns. A page is granted only a few dozen WebAssembly memories,
 // each ffmpeg run takes one, and a worker hands its runs' back when it ends:
@@ -44,16 +42,11 @@ export async function runEngine(
   const stopped = new Promise<never>((_, reject) =>
     signal?.addEventListener("abort", () => reject(signal.reason), { once: true }),
   );
-  compiled ??= Promise.all(
-    PROGRAMS.map(async (name) => [name, await compile(`${WASM_URL}/${name}.wasm`)] as const),
-  )
-    .then(Object.fromEntries)
-    // A failed download is tried again by the next run.
-    .catch((err: unknown) => {
-      compiled = undefined;
-      throw err;
-    });
-  const modules = await Promise.race([compiled, stopped]);
+  // Its own copies, handed over: each run compiles its own module (exec.ts).
+  const downloaded = Promise.all(
+    PROGRAMS.map(async (name) => [name, await download(`${WASM_URL}/${name}.wasm`)] as const),
+  ).then(Object.fromEntries);
+  const programs: Record<string, ArrayBuffer> = await Promise.race([downloaded, stopped]);
   const turn = last;
   const { promise, resolve: ended } = Promise.withResolvers<void>();
   last = promise;
@@ -72,10 +65,14 @@ export async function runEngine(
         else reject(data.code ? new InputError(data.error, data.code) : new Error(data.error));
       };
       worker.onerror = (event) => reject(new Error(event.message));
-      worker.postMessage({ ...request, modules });
+      worker.postMessage({ ...request, programs }, Object.values(programs));
     });
   } finally {
-    if (signal?.aborted) worker.terminate();
+    // A stopped job's runs end first (exec.ts), then its worker.
+    if (signal?.aborted) {
+      worker.onmessage = ({ data }) => data === "stopped" && worker.terminate();
+      worker.postMessage("stop");
+    }
     setTimeout(
       () => {
         worker.terminate();

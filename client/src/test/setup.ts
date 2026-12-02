@@ -16,6 +16,16 @@ if (!("PointerEvent" in window)) {
   vi.stubGlobal("PointerEvent", class PointerEvent extends MouseEvent {});
 }
 
+// jsdom has no IntersectionObserver; the message card watches whether it is
+// stuck.
+vi.stubGlobal(
+  "IntersectionObserver",
+  class IntersectionObserver {
+    observe() {}
+    disconnect() {}
+  },
+);
+
 // jsdom has no matchMedia; Layout reads the system colour scheme.
 window.matchMedia ??= (query) => ({ matches: false, media: query }) as MediaQueryList;
 

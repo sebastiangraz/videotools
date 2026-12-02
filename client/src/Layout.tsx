@@ -32,7 +32,7 @@ const COMMAND_LINE_OPTIONS = [
 const DEFAULT_SETTINGS = { verbose: false, commandLine: false, themeInvert: false };
 
 // Stays mounted from tool to tool, so each icon morphs out of the last.
-const ToolIcon = ({ icon }: { icon: Icon }) => {
+export const ToolIcon = ({ icon }: { icon: Icon }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const playerRef = useRef<ReturnType<typeof playIcons> | null>(null);
   const [failed, setFailed] = useState(false);
@@ -67,6 +67,8 @@ export const Layout = () => {
     localStorage.setItem("settings", JSON.stringify(settings));
     document.documentElement.toggleAttribute("data-theme-invert", settings.themeInvert);
   }, [settings]);
+  // Open settings lie where a stuck message would, so messages stay put.
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const systemDark = matchMedia("(prefers-color-scheme: dark)").matches;
   const icon: Icon | undefined = ICONS[tool as ToolId];
 
@@ -84,7 +86,7 @@ export const Layout = () => {
               dev
             </span>
           </h1>
-          <MessageArea anchor={titleRef} />
+          <MessageArea anchor={titleRef} sticky={!settingsOpen} />
           {icon && <ToolIcon icon={icon} />}
         </header>
 
@@ -112,6 +114,7 @@ export const Layout = () => {
             </MessageTrigger>
           ))}
           <Popover
+            onOpenChange={setSettingsOpen}
             trigger={
               <button type="button" aria-label="Settings" className={styles.settingsTrigger}>
                 <span aria-hidden="true" className={cx(form.label, styles.settingsLabel)}>

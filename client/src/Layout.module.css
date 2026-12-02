@@ -1,5 +1,5 @@
 .app {
-  min-height: 100vh;
+  min-height: 100dvh;
   display: grid;
   grid-template:
     ". header ." auto
@@ -9,14 +9,23 @@
 }
 
 .frame {
+  composes: eased from global;
   grid-area: 1 / 1 / -1 / -1;
   display: grid;
   grid-template-rows: subgrid;
   grid-template-columns: subgrid;
+  /* Masked, it lies over the header, so it lets pointers through. */
   &::before {
     content: "";
     grid-area: 1 / 2 / -1;
     border-inline: 1px solid var(--border);
+    pointer-events: none;
+    @media (max-width: 480px) {
+      --ease-end: 8rem;
+      mask-image:
+        linear-gradient(var(--ease-in-out-stops)), linear-gradient(to top, var(--ease-in-out-stops));
+      mask-composite: intersect;
+    }
   }
   &::after {
     content: "";
@@ -74,6 +83,7 @@
   grid-area: main;
   display: flex;
   flex-direction: column;
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 /* One slot for the tool icons, which bleed out of it. */
@@ -120,7 +130,7 @@
   width: 0;
   margin-inline-start: 0;
   opacity: 0;
-  color: var(--fg-secondary);
+  color: var(--fg-tertiary);
   transition:
     width 0.3s cubic-bezier(0.7, 0, 0.175, 1),
     margin-inline-start 0.3s cubic-bezier(0.7, 0, 0.175, 1),

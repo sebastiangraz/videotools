@@ -38,16 +38,25 @@ const openVideo = async (file: File): Promise<FrameSource> => {
     URL.revokeObjectURL(url);
   };
   try {
-    const ready = new Promise<void>((resolve, reject) => {
-      video.addEventListener("loadeddata", () => resolve(), { once: true });
+    // Ready at the first frame shown: Safari can fire loadeddata before it has
+    // one to draw (a blank first frame). Without video there is none to wait for.
+    await new Promise<void>((resolve, reject) => {
+      video.addEventListener(
+        "loadeddata",
+        () => {
+          if (!video.videoWidth) resolve();
+        },
+        { once: true },
+      );
       video.addEventListener(
         "error",
         () => reject(new Error("The browser can't decode this file")),
         { once: true },
       );
+      video.src = url;
+      // Asked for at once: Chrome and Firefox call back only for a later frame.
+      video.requestVideoFrameCallback(() => resolve());
     });
-    video.src = url;
-    await ready;
   } catch (err) {
     close();
     throw err;
@@ -104,14 +113,16 @@ const openImage = async (file: File): Promise<FrameSource> => {
   }
 
   // Frame end times (s). GIF delays vary per frame, so this needs a lazy pass
-  // over every frame.
+  // over every frame. Summed durations: Safari stamps every frame at 0.
   let ends: Promise<number[]> | undefined;
   const frameEnds = () =>
     (ends ??= (async () => {
       const times: number[] = [];
+      let end = 0;
       for (let i = 0; i < count; i++) {
         const { image } = await decoder.decode({ frameIndex: i });
-        times.push(((image.timestamp ?? 0) + (image.duration ?? 0)) / 1e6);
+        end += image.duration ?? 0;
+        times.push(end / 1e6);
         image.close();
       }
       return times;

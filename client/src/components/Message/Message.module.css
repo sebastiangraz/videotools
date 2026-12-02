@@ -1,32 +1,42 @@
 /* Size and place are the PreviewCard's; the background covers the title
-   underneath. The transitions repeat the PreviewCard's to add the colour. */
+   underneath. The transitions repeat the PreviewCard's to add the unfold. */
 :root {
   --error-bg: color-mix(in srgb, var(--error) 5%, var(--bg));
 }
 
+/* An input flattened onto the page until it unfolds or sticks, so its
+   colours and edge ease in and out. */
 .message {
+  composes: input from global;
   --unfold: 0.3s cubic-bezier(0.7, 0, 0.175, 1);
+  --input-bg-1: var(--bg);
+  --input-bg-2: var(--bg);
   padding: 2px;
+  border-radius: 0;
+  box-shadow: none;
   color: var(--fg-secondary);
   letter-spacing: 0.05em;
   text-wrap: balance;
   font-size: var(--font-md);
-  background-color: var(--bg);
-  corner-shape: superellipse(1.45);
   transition:
     opacity 150ms,
     translate 150ms,
-    background-color var(--unfold),
+    --input-bg-1 var(--unfold),
+    --input-bg-2 var(--unfold),
+    box-shadow var(--unfold),
     padding var(--unfold),
     border-radius var(--unfold);
 }
 
-.expanded {
+.expanded,
+.stuck {
+  --input-bg-1: inherit;
+  --input-bg-2: inherit;
   padding: var(--radius);
   border-radius: var(--radius);
-  background-color: var(--bg-1);
+  box-shadow: 0 var(--input-edge) 0 0 var(--border-subtle) inset;
   &.error {
-    background-color: var(--error-bg);
+    --input-bg-2: var(--error-bg);
   }
 }
 
@@ -78,6 +88,7 @@
   translate: 0 0;
   overflow: clip;
   text-transform: none;
+  white-space: pre-line;
   text-wrap: pretty;
   mask-image: linear-gradient(to top, var(--ease-in-out-stops));
   transition:

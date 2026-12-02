@@ -1,0 +1,36 @@
+--- a/system/lib/pthread/emscripten_futex_wait.c
++++ b/system/lib/pthread/emscripten_futex_wait.c
+@@ -11,6 +11,7 @@
+ 
+ #include <emscripten/threading.h>
+ #include <emscripten/console.h>
++#include <emscripten/eventloop.h>
+ 
+ #include <assert.h>
+ #include <math.h>
+@@ -224,9 +225,25 @@
+ }
+ 
+ 
++// videotools: Safari's worker.terminate() can't end a thread that waits, or
++// runs, in wasm, and keeps its memory for good. Before terminating a run's
++// threads, the glue (wasm/quit.js) stores QUIT in each one's cancel field and
++// wakes it: such a thread goes back to its event loop, where terminate() takes.
++#define QUIT 0x71756974
++
++static void quit_if_asked(void) {
++#ifdef __EMSCRIPTEN_PTHREADS__
++  if (__pthread_self()->cancel == QUIT) {
++    emscripten_unwind_to_js_event_loop();
++  }
++#endif
++}
++
+ int emscripten_futex_wait(volatile void *addr, uint32_t val, double max_wait_ms) {
+   emscripten_conditional_set_current_thread_status(EM_THREAD_STATUS_RUNNING, EM_THREAD_STATUS_WAITFUTEX);
++  quit_if_asked();
+   int ret = _do_futex_wait(addr, val, max_wait_ms);
++  quit_if_asked();
+   emscripten_conditional_set_current_thread_status(EM_THREAD_STATUS_WAITFUTEX, EM_THREAD_STATUS_RUNNING);
+   return ret;
+ }

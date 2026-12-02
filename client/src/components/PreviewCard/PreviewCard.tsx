@@ -1,4 +1,4 @@
-import { ReactNode } from "react";
+import { ReactNode, Ref } from "react";
 import {
   PreviewCard as BasePreviewCard,
   type PreviewCardPositionerProps,
@@ -9,23 +9,32 @@ import styles from "./PreviewCard.module.css";
 
 type PositionerProps = Pick<
   PreviewCardPositionerProps,
-  "anchor" | "side" | "align" | "sideOffset" | "alignOffset" | "collisionAvoidance"
+  | "anchor"
+  | "side"
+  | "align"
+  | "sideOffset"
+  | "alignOffset"
+  | "sticky"
+  | "collisionAvoidance"
+  | "collisionPadding"
 >;
 
 // The card without a root, for use under a Base UI PreviewCard.Root:
 // PreviewCard below, or a root of one's own (components/Message, whose
-// triggers are detached).
+// triggers are detached). `ref` is the card's.
 export const PreviewCardPopup = ({
   children,
   popupClassName,
+  ref,
   ...positioner
 }: PositionerProps & {
   children: ReactNode;
   popupClassName?: string;
+  ref?: Ref<HTMLDivElement>;
 }) => (
   <BasePreviewCard.Portal>
     <BasePreviewCard.Positioner className={styles.positioner} {...positioner}>
-      <BasePreviewCard.Popup className={cx(styles.popup, popupClassName)}>
+      <BasePreviewCard.Popup ref={ref} className={cx(styles.popup, popupClassName)}>
         {children}
       </BasePreviewCard.Popup>
     </BasePreviewCard.Positioner>

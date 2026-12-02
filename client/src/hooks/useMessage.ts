@@ -20,8 +20,10 @@ export const useMessage = (message: MessageEntry) => {
 export const useUndecodableMessage = (undecodable: boolean) =>
   useMessage({ excerpt: undecodable && "Can’t preview this format." });
 
-// An InputError's message names its kind; any other error only says the
-// run failed. Its text, if it has any, is the body.
+// An InputError's message names its kind and its text is the body. Any other
+// error only says the run failed, and its last lines are the body: ffmpeg's
+// log ends with why, after its progress (key=value lines).
+const FAILURE_LINES = 4;
 const INPUT_ERROR_EXCERPTS: Record<InputError["code"], string> = {
   "unsupported-source": "Unsupported file",
   "unreadable-source": "Unreadable file",
@@ -38,5 +40,12 @@ export const useErrorMessage = (error: Error | null) =>
     excerpt:
       error &&
       (error instanceof InputError ? INPUT_ERROR_EXCERPTS[error.code] : "Processing failed"),
-    body: error?.message,
+    body:
+      error instanceof InputError
+        ? error.message
+        : error?.message
+            .split(/[\r\n]+/)
+            .filter((line) => line.trim() && !/^\w+=/.test(line))
+            .slice(-FAILURE_LINES)
+            .join("\n"),
   });

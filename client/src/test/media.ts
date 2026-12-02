@@ -22,6 +22,11 @@ const answerSrc = (proto: object, event: string) => {
 export const stubMediaLoading = (outcome: "decodes" | "fails") => {
   vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
   answerSrc(HTMLMediaElement.prototype, outcome === "decodes" ? "loadeddata" : "error");
+  stubProperties(HTMLVideoElement.prototype, {
+    requestVideoFrameCallback: {
+      value: (shown: () => void) => outcome === "decodes" && queueMicrotask(shown),
+    },
+  });
 };
 
 export const stubProperties = (proto: object, stubs: Record<string, PropertyDescriptor>) => {
@@ -71,7 +76,8 @@ export const stubImageDecoder = (
       return {
         image: {
           frameIndex,
-          timestamp: frameIndex * frameMs * 1000,
+          // As Safari has it; Chrome sums the durations before
+          timestamp: 0,
           duration: frameMs * 1000,
           displayWidth: width,
           displayHeight: height,

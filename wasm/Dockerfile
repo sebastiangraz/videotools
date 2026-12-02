@@ -63,7 +63,18 @@ RUN mkdir libwebp/out && cd libwebp/out && emcmake cmake .. -DCMAKE_BUILD_TYPE=R
       -DWEBP_BUILD_WEBPMUX=OFF -DWEBP_BUILD_EXTRAS=OFF \
     && emmake make -j"$(nproc)" install
 
-FROM base AS ffmpeg
+# Safari's worker.terminate() can't end a thread that waits or runs in
+# WebAssembly, and keeps the run's memory for good: before terminating a run's
+# threads the glue asks each to quit (quit.js), and libc's futex wait, patched,
+# lets it go.
+FROM base AS quit
+COPY emscripten-quit.patch quit.js ./
+RUN patch -d "$EMSDK/upstream/emscripten" -p1 < emscripten-quit.patch \
+    && rm "$(em-config CACHE)"/sysroot/lib/wasm32-emscripten/libc-mt*.a \
+      "$(em-config CACHE)"/sysroot/lib/wasm32-emscripten/libc_optz-mt*.a \
+    && embuilder build libc-mt libc_optz-mt
+
+FROM quit AS ffmpeg
 COPY --from=zlib $PREFIX $PREFIX
 COPY --from=x264 $PREFIX $PREFIX
 COPY --from=libvpx $PREFIX $PREFIX
@@ -73,6 +84,8 @@ COPY --from=libwebp $PREFIX $PREFIX
 # VERSION stands in for the tag, which a shallow fetch doesn't keep.
 RUN fetch https://github.com/FFmpeg/FFmpeg.git n9.0.2 ffmpeg && echo n9.0.2 > ffmpeg/VERSION
 WORKDIR /src/ffmpeg
+# MAXIMUM_MEMORY: a Mark export of 4K HEVC peaks at 3.6 GB (3.8 GB on 16
+# cores), one of a 24 MP still at 2.7 GB.
 ARG FFMPEG_LIBS="--enable-zlib --enable-libx264 --enable-libvpx --enable-libopus --enable-libaom --enable-libwebp"
 RUN emconfigure ./configure \
       --target-os=none --arch=wasm --enable-cross-compile \
@@ -86,29 +99,43 @@ RUN emconfigure ./configure \
         -sEXIT_RUNTIME -sPROXY_TO_PTHREAD -sPTHREAD_POOL_SIZE=4 \
         -sALLOW_MEMORY_GROWTH -sINITIAL_MEMORY=64MB -sMAXIMUM_MEMORY=4GB \
         -sSTACK_SIZE=5MB -sDEFAULT_PTHREAD_STACK_SIZE=2MB \
-        -sENVIRONMENT=web,worker,node -sEXPORTED_RUNTIME_METHODS=FS,callMain" \
+        -sENVIRONMENT=web,worker,node -sEXPORTED_RUNTIME_METHODS=FS,callMain --post-js=/src/quit.js" \
     || (tail -50 ffbuild/config.log; exit 1)
+# A run's memory may declare less than MAXIMUM_MEMORY (exec.ts: a Mark
+# preview's), as the module takes any shared memory up to it. The glue makes
+# a run's thread pool before its memory, so a start the page has no memory
+# for would leave four idle threads to each try: made after, it makes none.
 RUN emmake make -j"$(nproc)" ffmpeg_g && mkdir /dist \
-    && sed -e s/ffmpeg_g.wasm/ffmpeg.wasm/g -e 's/"ffmpeg_g"/"ffmpeg.mjs"/g' ffmpeg_g > /dist/ffmpeg.mjs && cp ffmpeg_g.wasm /dist/ffmpeg.wasm
+    && sed -e s/ffmpeg_g.wasm/ffmpeg.wasm/g -e 's/"ffmpeg_g"/"ffmpeg.mjs"/g' \
+      -e 's/maximum:\([0-9]*\),shared:true/maximum:Module["maximumPages"]??\1,shared:true/' \
+      -e 's/PThread\.init();//' -e 's/updateMemoryViews()})();/&PThread.init();/' \
+      ffmpeg_g > /dist/ffmpeg.mjs && grep -q maximumPages /dist/ffmpeg.mjs \
+    && grep -q 'updateMemoryViews()})();PThread.init();' /dist/ffmpeg.mjs && cp ffmpeg_g.wasm /dist/ffmpeg.wasm
 
 # Its threads are std threads, so std is rebuilt with atomics (nightly only).
-FROM base AS gifski
+FROM quit AS gifski
 RUN curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal \
       --default-toolchain nightly-2026-10-28 --component rust-src --target wasm32-unknown-emscripten
 RUN fetch https://github.com/ImageOptim/gifski.git 1.34.0 gifski
 WORKDIR /src/gifski
 # 1.34.0 drops PNG paths on any wasm32 but still uses them; Emscripten has files.
 RUN sed -i 's/#\[cfg(all(feature = "png", not(target_arch = "wasm32")))\]/#[cfg(feature = "png")]/' src/collector.rs
+# gifski holds about 290 bytes a pixel of frame: 1.15 GB at 1920×1920, the
+# largest a Sequence makes, and no more on more cores.
 RUN RUSTFLAGS="-C target-feature=+atomics,+bulk-memory,+mutable-globals,+simd128 \
       -C link-args=-pthread -C link-args=-sMODULARIZE -C link-args=-sEXPORT_ES6 \
       -C link-args=-sEXPORT_NAME=createGifski -C link-args=-sINVOKE_RUN=0 -C link-args=-sEXIT_RUNTIME \
       -C link-args=-sPROXY_TO_PTHREAD -C link-args=-sPTHREAD_POOL_SIZE=4 \
-      -C link-args=-sALLOW_MEMORY_GROWTH -C link-args=-sMAXIMUM_MEMORY=4GB \
+      -C link-args=-sALLOW_MEMORY_GROWTH -C link-args=-sMAXIMUM_MEMORY=2GB \
       -C link-args=-sDEFAULT_PTHREAD_STACK_SIZE=2MB -C link-args=-sENVIRONMENT=web,worker,node \
-      -C link-args=-sEXPORTED_RUNTIME_METHODS=FS,callMain" \
+      -C link-args=-sEXPORTED_RUNTIME_METHODS=FS,callMain -C link-args=--post-js=/src/quit.js" \
     $HOME/.cargo/bin/cargo build --locked --release -Zbuild-std=std,panic_unwind \
       --target wasm32-unknown-emscripten --bin gifski
-RUN mkdir /dist && sed 's/"gifski.js"/"gifski.mjs"/g' target/wasm32-unknown-emscripten/release/gifski.js > /dist/gifski.mjs \
+# Its thread pool after its memory, as ffmpeg's.
+RUN mkdir /dist && sed -e 's/"gifski.js"/"gifski.mjs"/g' \
+      -e 's/PThread\.init();//' -e 's/updateMemoryViews()})();/&PThread.init();/' \
+      target/wasm32-unknown-emscripten/release/gifski.js > /dist/gifski.mjs \
+      && grep -q 'updateMemoryViews()})();PThread.init();' /dist/gifski.mjs \
       && cp target/wasm32-unknown-emscripten/release/gifski.wasm /dist/
 
 FROM scratch

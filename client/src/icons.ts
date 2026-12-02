@@ -28,8 +28,10 @@ type Layer = {
 // A tool's header icon (one of ICONS), drawn live by WebGPU. Its key, the
 // video every icon plays, morphs into the next icon's.
 export type Icon = {
-  // Frames, at FPS; i = frames must look like i = 0.
+  // Frames, at FPS, played in turn and over, so i = frames must look like
+  // i = 0; or as `next` has it: the frame after i.
   frames: number;
+  next?: (i: number) => number;
   // Text for its glass to carry.
   labels?: string[];
   // How its cloud and sky clips look, over CLOUD's.
@@ -47,14 +49,48 @@ const FPS = 60;
 // A pane's shape, and the texels across and down a label's sheet.
 const PANE = [168, 126];
 
+// The mascot's drawings, named <set>-<n>.svg, and a set's in turn.
+const MASCOT = import.meta.glob<string>("./mascot/*.svg", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+const mascot = (set: string) =>
+  Object.keys(MASCOT)
+    .filter((path) => path.replace(/-\d+\.svg$/, "") === `./mascot/${set}`)
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+    .map((path) => MASCOT[path]);
+const SIT = mascot("sit");
+
+// The odds of each move the mascot can start standing, and sitting: it sits
+// down twice as often as it walks on.
+const STANDING = { walk: 2, stop: 1, walkToSit: 4 };
+const SITTING = { sitIdle: 2, sitToWalk: 1 };
+type Move = keyof typeof STANDING | keyof typeof SITTING;
+// The mascot's moves: its drawings in turn, each held HOLD frames, and the
+// odds of the moves that can follow, as it ends standing or sitting.
+const HOLD = 11;
+const MOVES: Record<Move, { drawings: string[]; odds: Partial<Record<Move, number>> }> = {
+  walk: { drawings: mascot("walk"), odds: STANDING },
+  stop: { drawings: mascot("stop"), odds: STANDING },
+  walkToSit: { drawings: SIT, odds: SITTING },
+  sitIdle: { drawings: mascot("idle"), odds: SITTING },
+  // The sit backwards, bar its first drawing: the first of every standing
+  // move, which follows.
+  sitToWalk: { drawings: SIT.slice(1).toReversed(), odds: STANDING },
+};
+// Each drawing the moves show, once.
+const DRAWINGS = [...new Set(Object.values(MOVES).flatMap((move) => move.drawings))];
+
 // The clips a pane can play and their lengths in frames, drawn live by the
 // shader's clip() in the canvas's --clip-fg on its --clip-bg.
 const CLIPS = {
   slide: 180,
-  grow: 120,
   ball: 1,
   vee: 1,
   triangle: 1,
+  // A frame per drawing, held as long as its icon likes.
+  mascot: DRAWINGS.length,
   cloud: 360,
   sky: 360,
 };
@@ -126,12 +162,6 @@ const SETTINGS = {
   floorFocus: 3,
   walls: 0.2,
   smoothing: 0.28,
-  // Mark's ripples: the gap between them in half pane heights, and their inks
-  // (1 the clip's full colour), in turn from the middle out. The grow clip
-  // holds one turn, so one comes out every CLIPS.grow / rippleInks.length
-  // frames.
-  rippleGap: 0.25,
-  rippleInks: [1, 0.1, 0.5],
 
   // Glass bevel width and the backdrop shift at its edge, fractions of half
   // the shape's narrow side.
@@ -165,7 +195,7 @@ const SETTINGS = {
   rimTinge: 0.42,
   rimSaturation: 2.2,
   // Label text opacity.
-  label: 0.25,
+  label: 0.48,
 };
 
 // How the cloud and sky clips look where an icon doesn't say, sizes in half
@@ -261,36 +291,51 @@ const FIELDS = Object.keys(CLOUD).filter((key) => key !== "domes") as Exclude<
   "domes"
 >[];
 
-// The solid clips' outlines as SVG path data, on a 34 unit viewBox laid half
-// the pane high over its centre.
+// The solid clips' outlines as SVG drawings, their paths filled at their
+// fill-opacity, shown in turn over the clip as stop motion. Each is laid over
+// the pane's centre as the first's viewBox fit to a square `size` half pane
+// heights across, cut off by that and the pane.
 const OUTLINES = {
-  vee: "M33 20a4 4 0 0 1-4 4h-8.078c-.562 0-.696.785-.166.972l7.586 2.674c.888.313.89 1.568.004 1.885l-9.328 3.331a6 6 0 0 1-4.036 0l-9.328-3.331c-.887-.317-.884-1.572.004-1.885l7.586-2.674c.53-.187.396-.972-.166-.972H5a4 4 0 0 1-4-4V1.533C1 .525 2.323.15 2.852 1.009l12.445 20.223a2 2 0 0 0 3.406 0L31.148 1.01C31.677.15 33 .525 33 1.533z",
+  vee: {
+    size: 1,
+    drawings: [
+      `<svg viewBox="0 0 34 34"><path d="M33 20a4 4 0 0 1-4 4h-8.078c-.562 0-.696.785-.166.972l7.586 2.674c.888.313.89 1.568.004 1.885l-9.328 3.331a6 6 0 0 1-4.036 0l-9.328-3.331c-.887-.317-.884-1.572.004-1.885l7.586-2.674c.53-.187.396-.972-.166-.972H5a4 4 0 0 1-4-4V1.533C1 .525 2.323.15 2.852 1.009l12.445 20.223a2 2 0 0 0 3.406 0L31.148 1.01C31.677.15 33 .525 33 1.533z"/></svg>`,
+    ],
+  },
   // Sides 40.8 long, corners rounded by 3.4.
-  triangle:
-    "M28.232 12.242c3.514 2 5.27 3.001 5.804 4.34.39.978.39 2.068 0 3.046-.533 1.339-2.29 2.34-5.804 4.34l-16.646 9.479c-3.451 1.965-5.177 2.948-6.59 2.734a4.11 4.11 0 0 1-2.61-1.518c-.886-1.121-.886-3.107-.886-7.08V8.627c0-3.972 0-5.958.885-7.079A4.11 4.11 0 0 1 4.997.03c1.412-.214 3.138.768 6.59 2.734z",
-} satisfies Partial<Record<keyof typeof CLIPS, string>>;
-// Texels across a depth map, a square as high as the pane round its centre.
-const MAP = 256;
+  triangle: {
+    size: 1,
+    drawings: [
+      `<svg viewBox="0 0 34 34"><path d="M28.232 12.242c3.514 2 5.27 3.001 5.804 4.34.39.978.39 2.068 0 3.046-.533 1.339-2.29 2.34-5.804 4.34l-16.646 9.479c-3.451 1.965-5.177 2.948-6.59 2.734a4.11 4.11 0 0 1-2.61-1.518c-.886-1.121-.886-3.107-.886-7.08V8.627c0-3.972 0-5.958.885-7.079A4.11 4.11 0 0 1 4.997.03c1.412-.214 3.138.768 6.59 2.734z"/></svg>`,
+    ],
+  },
+  mascot: { size: 2.2, drawings: DRAWINGS },
+} satisfies Partial<Record<keyof typeof CLIPS, { size: number; drawings: string[] }>>;
+// Texels across and down a depth map, laid over the whole pane, so whatever it
+// samples past its edges is past the pane's.
+const MAP = [2 * Math.ceil((128 * PANE[0]) / PANE[1]), 256];
+// One line of a map at a time, and envelope()'s parabolas and where each
+// takes over: made once, as making them for each line costs more than the work.
+const LINE = new Float64Array(Math.max(...MAP));
+const PARABOLAS = new Int32Array(Math.max(...MAP));
+const BOUNDS = new Float64Array(Math.max(...MAP) + 1);
 
 // The squared distances `grid` holds to its nearest zero, carried along one
-// of its lines (MAP values `step` apart from `at`) in place: the lower envelope
+// of its lines (n values `step` apart from `at`) in place: the lower envelope
 // of a parabola from each value (Felzenszwalb and Huttenlocher).
-const envelope = (grid: Float64Array, at: number, step: number) => {
-  const f = new Float64Array(MAP);
-  for (let q = 0; q < MAP; q++) f[q] = grid[at + q * step];
+const envelope = (grid: Float64Array, at: number, step: number, n: number) => {
+  const [f, v, z] = [LINE, PARABOLAS, BOUNDS];
+  for (let q = 0; q < n; q++) f[q] = grid[at + q * step];
   const cross = (q: number, r: number) => (f[q] + q * q - f[r] - r * r) / (q - r) / 2;
-  // The envelope's parabolas, and where each takes over.
-  const v = new Int32Array(MAP);
-  const z = new Float64Array(MAP + 1);
   [z[0], z[1]] = [-Infinity, Infinity];
-  for (let q = 1, k = 0; q < MAP; q++) {
+  for (let q = 1, k = 0; q < n; q++) {
     let s = cross(q, v[k]);
     while (s <= z[k]) s = cross(q, v[--k]);
     v[++k] = q;
     z[k] = s;
     z[k + 1] = Infinity;
   }
-  for (let q = 0, k = 0; q < MAP; q++) {
+  for (let q = 0, k = 0; q < n; q++) {
     while (z[k + 1] < q) k++;
     grid[at + q * step] = f[v[k]] + (q - v[k]) ** 2;
   }
@@ -298,49 +343,89 @@ const envelope = (grid: Float64Array, at: number, step: number) => {
 
 // One line of `grid`, as envelope() takes it, averaged over the 2r + 1 values
 // round each in place, its ends held.
-const blur = (grid: Float64Array, at: number, step: number, r: number) => {
-  const f = new Float64Array(MAP);
-  for (let q = 0; q < MAP; q++) f[q] = grid[at + q * step];
-  const held = (q: number) => f[Math.min(Math.max(q, 0), MAP - 1)];
+const blur = (grid: Float64Array, at: number, step: number, n: number, r: number) => {
+  const f = LINE;
+  for (let q = 0; q < n; q++) f[q] = grid[at + q * step];
+  const held = (q: number) => f[Math.min(Math.max(q, 0), n - 1)];
   let sum = 0;
   for (let q = -r; q <= r; q++) sum += held(q);
-  for (let q = 0; q < MAP; q++) {
+  for (let q = 0; q < n; q++) {
     grid[at + q * step] = sum / (2 * r + 1);
     sum += held(q + r + 1) - held(q - r);
   }
 };
 
-// An outline's depth map, from the canvas's raster of it: per texel the
-// distance to it in half pane heights (negative inside), and its slope as a
-// dome, upright at the edge and level as far in as the outline is deep. The
-// slope follows the distance field blurred by `smoothing` of that depth, which
-// rounds off its creases where sides meet.
-const depthMap = (d: string) => {
-  const pen = new OffscreenCanvas(MAP, MAP).getContext("2d")!;
-  // 68 viewBox units across, its centre on the map's.
-  pen.setTransform(MAP / 68, 0, 0, MAP / 68, MAP / 4, MAP / 4);
-  pen.fill(new Path2D(d));
-  const { data } = pen.getImageData(0, 0, MAP, MAP);
-  const cover = new Float64Array(MAP * MAP).map((_, i) => data[4 * i + 3] / 255);
-  // Texels to the edge from outside it (or in), an antialiased texel's
-  // coverage telling how far past its centre the edge runs.
-  const distances = (cover: Float64Array) => {
-    const grid = cover.map((a) => (a >= 1 ? 0 : a > 0 ? Math.max(0, 0.5 - a) ** 2 : 1e12));
-    for (let i = 0; i < MAP; i++) envelope(grid, i, MAP);
-    for (let i = 0; i < MAP; i++) envelope(grid, i * MAP, 1);
-    return grid.map(Math.sqrt);
+// A drawing's depth map, from the canvas's raster of it laid out by `box`, as
+// OUTLINES lays them: per texel the distance to it in half pane heights
+// (negative inside), its slope as a dome, upright at the edge and level as far
+// in as the outline is deep, and its ink. The slope follows the distance field
+// blurred by `smoothing` of that depth, which rounds off its creases where
+// sides meet.
+const depthMap = (svg: SVGSVGElement, box: DOMRect, size: number) => {
+  const [across, down] = MAP;
+  const n = across * down;
+  const scale = (down * size) / 2 / Math.max(box.width, box.height);
+  const paths = [...svg.querySelectorAll("path")];
+  // Its paths' coverage, each filled at `opacity`, on the CPU: the GPU's comes
+  // in quarters, and reading it back waits on the GPU. Plain loops here and on:
+  // typed arrays' callbacks cost more than the work.
+  const raster = (opacity: (path: SVGPathElement) => number) => {
+    const pen = new OffscreenCanvas(across, down).getContext("2d", { willReadFrequently: true })!;
+    pen.setTransform(
+      scale,
+      0,
+      0,
+      scale,
+      across / 2 - scale * (box.x + box.width / 2),
+      down / 2 - scale * (box.y + box.height / 2),
+    );
+    pen.rect(box.x, box.y, box.width, box.height);
+    pen.clip();
+    for (const path of paths) {
+      pen.globalAlpha = opacity(path);
+      pen.fill(new Path2D(path.getAttribute("d")!));
+    }
+    const { data } = pen.getImageData(0, 0, across, down);
+    const alpha = new Float64Array(n);
+    for (let i = 0; i < n; i++) alpha[i] = data[4 * i + 3] / 255;
+    return alpha;
   };
-  const inside = distances(cover.map((a) => 1 - a));
-  const field = distances(cover).map((d, i) => d - inside[i]);
-  // Three times its mean depth: its incircle's radius, if it has one.
-  const inner = field.filter((d) => d < 0);
-  const depth = (-3 * inner.reduce((sum, d) => sum + d)) / inner.length;
+  const cover = raster(() => 1);
+  // Its ink: its coverage, unless a path is see-through.
+  const ink = paths.some((path) => path.hasAttribute("fill-opacity"))
+    ? raster((path) => Number(path.getAttribute("fill-opacity") ?? 1))
+    : cover;
+  // Texels to the edge from outside it (or `inside`), squared, an
+  // antialiased texel's coverage telling how far past its centre the edge runs.
+  const distances = (inside: boolean) => {
+    const grid = new Float64Array(n);
+    for (let i = 0; i < n; i++) {
+      const a = inside ? 1 - cover[i] : cover[i];
+      grid[i] = a >= 1 ? 0 : a > 0 ? Math.max(0, 0.5 - a) ** 2 : 1e12;
+    }
+    for (let x = 0; x < across; x++) envelope(grid, x, across, down);
+    for (let y = 0; y < down; y++) envelope(grid, y * across, 1, across);
+    return grid;
+  };
+  const [outside, inside] = [distances(false), distances(true)];
+  // The signed distances, and three times their mean depth inside: its
+  // incircle's radius, if it has one.
+  const field = new Float64Array(n);
+  let [sum, count] = [0, 0];
+  for (let i = 0; i < n; i++) {
+    field[i] = Math.sqrt(outside[i]) - Math.sqrt(inside[i]);
+    if (field[i] < 0) {
+      sum += field[i];
+      count++;
+    }
+  }
+  const depth = (-3 * sum) / count;
   // The field after three box blurs by r, near enough a gaussian.
   const blurred = (r: number) => {
     const out = field.slice();
     for (let pass = 0; pass < 3; pass++) {
-      for (let i = 0; i < MAP; i++) blur(out, i, MAP, r);
-      for (let i = 0; i < MAP; i++) blur(out, i * MAP, 1, r);
+      for (let x = 0; x < across; x++) blur(out, x, across, down, r);
+      for (let y = 0; y < down; y++) blur(out, y * across, 1, across, r);
     }
     return out;
   };
@@ -349,20 +434,27 @@ const depthMap = (d: string) => {
   const smooth = blurred(Math.round(SETTINGS.smoothing * depth));
   // Its slope from the texels either side, held at the map's edges.
   const at = (x: number, y: number) =>
-    smooth[Math.min(Math.max(y, 0), MAP - 1) * MAP + Math.min(Math.max(x, 0), MAP - 1)];
-  const map = new Float16Array(4 * MAP * MAP);
-  edge.forEach((d, i) => {
-    const [x, y] = [i % MAP, Math.floor(i / MAP)];
-    const sx = (at(x + 1, y) - at(x - 1, y)) / 2;
-    const sy = (at(x, y + 1) - at(x, y - 1)) / 2;
-    // Its full steepness for its depth, bar where the blur evens it out.
-    const k = Math.min(Math.max(1 + smooth[i] / depth, 0), 1) / Math.max(Math.hypot(sx, sy), 0.5);
-    map[4 * i] = d / (MAP / 2);
-    map[4 * i + 1] = sx * k;
-    map[4 * i + 2] = sy * k;
-  });
+    smooth[Math.min(Math.max(y, 0), down - 1) * across + Math.min(Math.max(x, 0), across - 1)];
+  const map = new Float16Array(4 * n);
+  for (let y = 0, i = 0; y < down; y++) {
+    for (let x = 0; x < across; x++, i++) {
+      const sx = (at(x + 1, y) - at(x - 1, y)) / 2;
+      const sy = (at(x, y + 1) - at(x, y - 1)) / 2;
+      // Its full steepness for its depth, bar where the blur evens it out.
+      const k =
+        Math.min(Math.max(1 + smooth[i] / depth, 0), 1) /
+        Math.max(Math.sqrt(sx * sx + sy * sy), 0.5);
+      map[4 * i] = edge[i] / (down / 2);
+      map[4 * i + 1] = sx * k;
+      map[4 * i + 2] = sy * k;
+      map[4 * i + 3] = cover[i] ? ink[i] / cover[i] : 1;
+    }
+  }
   return map;
 };
+// The depth maps of every outline's drawings, in turn, made once for every
+// player and a task each, so none holds up the page.
+let depthMaps: Promise<Float16Array[]> | undefined;
 
 const SHADER = /* wgsl */ `
 struct Uniforms {
@@ -406,7 +498,7 @@ struct Cloud {
 @group(0) @binding(2) var bilinear: sampler;
 // The canvas as the layers below a glass one left it.
 @group(0) @binding(3) var backdrop: texture_2d<f32>;
-// The outlines' depth maps, in OUTLINES' order.
+// The outlines' drawings' depth maps, in OUTLINES' order.
 @group(0) @binding(4) var outlines: texture_2d_array<f32>;
 // The icon's labels, and how its clouds look.
 @group(1) @binding(0) var labels: texture_2d_array<f32>;
@@ -518,35 +610,20 @@ fn clip(n: i32, f: f32, q: vec2f, h: f32) -> f32 {
     case SLIDE {
       return solid(ball(q - vec2f(mix(-0.75, 0.6, f / ${CLIPS.slide}), 0), 0.5), h);
     }
-    // Balls growing out of the middle over the older ones, the oldest dropped
-    // once the next covers the pane's corners.
-    case GROW {
-      const n = ${SETTINGS.rippleInks.length};
-      var inks = array<f32, n>(${SETTINGS.rippleInks.join(", ")});
-      // Ripples come out so far this clip.
-      let s = f / ${CLIPS.grow / SETTINGS.rippleInks.length};
-      var a = 0.0;
-      for (var i = ceil(length(PANE) / PANE.y / ${SETTINGS.rippleGap}); i >= 0; i -= 1) {
-        let r = ${SETTINGS.rippleGap} * (i + fract(s));
-        // None yet, its slope undefined.
-        if (r > 0) {
-          let b = ball(q, r);
-          // Its ink by when it came out, which stays as it grows.
-          let ink = inks[u32(i + f32(n) - floor(s)) % n];
-          a = ink * solid(b, h) + a * (1 - fill(h * b.x));
-        }
-      }
-      return a;
-    }
     case BALL {
       return solid(ball(q, 0.5), h);
     }
-    ${Object.keys(OUTLINES)
-      .map(
-        (name, i) => `case ${name.toUpperCase()} {
-      return solid(textureSampleLevel(outlines, bilinear, q / 2 + 0.5, ${i}, 0).xyz, h);
-    }`,
-      )
+    ${Object.entries(OUTLINES)
+      .map(([name, { drawings }], i) => {
+        const first = Object.values(OUTLINES)
+          .slice(0, i)
+          .flatMap((outline) => outline.drawings).length;
+        const length = CLIPS[name as keyof typeof CLIPS];
+        return `case ${name.toUpperCase()} {
+      let m = textureSampleLevel(outlines, bilinear, q * ${MAP[1] / 2} / vec2f(${MAP.join(", ")}) + 0.5, ${first} + i32(f) * ${drawings.length} / ${length}, 0);
+      return m.w * solid(m.xyz, h);
+    }`;
+      })
       .join("\n    ")}
     case CLOUD {
       return cloud(q / look.scale, f / ${CLIPS.cloud}, u.px / h / look.scale, n);
@@ -770,6 +847,9 @@ type Shown = {
   group: GPUBindGroup;
   show: number;
   start?: number;
+  // The frame it's at, and how many it's played.
+  frame: number;
+  played: number;
   // Texels per icon unit its labels were drawn at.
   texels?: number;
 };
@@ -781,6 +861,7 @@ export const playIcons = (canvas: HTMLCanvasElement, failed: () => void) => {
   let request = 0;
   // Oldest first: the last coming in (or in), the rest going.
   const shown: Shown[] = [];
+  const after = (icon: Icon, i: number) => icon.next?.(i) ?? (i + 1) % icon.frames;
   const fail = () => {
     if (!stopped) failed();
   };
@@ -789,9 +870,23 @@ export const playIcons = (canvas: HTMLCanvasElement, failed: () => void) => {
     const adapter = await navigator.gpu?.requestAdapter();
     if (!adapter || stopped) throw new Error("No WebGPU");
     const requested = adapter.requestDevice();
-    // Made while the device is on its way.
-    const maps = Object.values(OUTLINES).map(depthMap);
+    // Made while the device is on its way, each outline's drawings laid out as
+    // its first.
+    depthMaps ??= (async () => {
+      const maps = [];
+      for (const { size, drawings } of Object.values(OUTLINES)) {
+        const svgs = drawings.map((drawing) =>
+          new DOMParser().parseFromString(drawing, "text/html").querySelector("svg")!,
+        );
+        for (const svg of svgs) {
+          await new Promise((resolve) => setTimeout(resolve));
+          maps.push(depthMap(svg, svgs[0].viewBox.baseVal, size));
+        }
+      }
+      return maps;
+    })();
     const device = await requested;
+    const maps = await depthMaps;
     // The labels' font, before any icon draws them.
     await document.fonts.load(font(1));
     const context = canvas.getContext("webgpu")!;
@@ -819,7 +914,7 @@ export const playIcons = (canvas: HTMLCanvasElement, failed: () => void) => {
     });
     const sampler = device.createSampler({ magFilter: "linear", minFilter: "linear" });
     const outlines = device.createTexture({
-      size: [MAP, MAP, maps.length],
+      size: [...MAP, maps.length],
       format: "rgba16float",
       usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
     });
@@ -827,8 +922,8 @@ export const playIcons = (canvas: HTMLCanvasElement, failed: () => void) => {
       device.queue.writeTexture(
         { texture: outlines, origin: [0, 0, i] },
         map,
-        { bytesPerRow: 8 * MAP },
-        [MAP, MAP],
+        { bytesPerRow: 8 * MAP[0] },
+        MAP,
       ),
     );
     const sheet = new OffscreenCanvas(PANE[0], PANE[1]);
@@ -840,10 +935,13 @@ export const playIcons = (canvas: HTMLCanvasElement, failed: () => void) => {
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let last: number | undefined;
     let drawn = "";
+    // The empty canvas, going like an icon as the first comes in.
+    let blank = 1;
     const draw = (now: number) => {
       request = requestAnimationFrame(draw);
       const step = still ? 1 : (now - (last ?? now)) / 1000 / TRANSITION;
       last = now;
+      if (shown.length) blank = Math.max(blank - step, 0);
       for (const entry of shown) {
         entry.start ??= now;
         const coming = entry === shown.at(-1);
@@ -858,9 +956,12 @@ export const playIcons = (canvas: HTMLCanvasElement, failed: () => void) => {
       const { color } = style;
       const { backgroundColor } = getComputedStyle(document.body);
       const clip = ["--clip-bg", "--clip-fg"].map((name) => style.getPropertyValue(name));
-      const frame = shown.map(({ icon, start }) =>
-        still ? 0 : Math.floor(((now - start!) / 1000) * FPS) % icon.frames,
-      );
+      // Each played up to now, a frame at a time.
+      const frame = shown.map((entry) => {
+        const due = Math.floor(((now - entry.start!) / 1000) * FPS);
+        for (; entry.played < due; entry.played++) entry.frame = after(entry.icon, entry.frame);
+        return still ? 0 : entry.frame;
+      });
       const state = `${frame.join()} ${shown.map((entry) => entry.show).join()} ${side} ${color} ${backgroundColor} ${clip.join()}`;
       if (!shown.length || !side || state === drawn || canvas.getBoundingClientRect().bottom <= 0)
         return;
@@ -941,10 +1042,10 @@ export const playIcons = (canvas: HTMLCanvasElement, failed: () => void) => {
         });
         return [(x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, box[4]];
       };
-      // The keys mix into one, each over the ones before by its share so far,
-      // eased so a lone morph follows the curve.
+      // The keys mix into one, each over the ones before (the first over the
+      // blank) by its share so far, eased so a lone morph follows the curve.
       const weights = shown.map((entry) => ease(entry.show));
-      let total = 0;
+      let total = blank;
       const shares = shown.map(({ show }) => ease(show / (total += show) || 0));
       const keys = shown.map((entry) => snap(entry.icon.key));
       const key = keys.reduce((key, box, i) => mix(key, box, shares[i]), keys[0]);
@@ -952,7 +1053,7 @@ export const playIcons = (canvas: HTMLCanvasElement, failed: () => void) => {
         .flatMap((entry, i) => {
           // Each layer off by what snaps it at rest, so it moves smoothly and
           // lands sharp, unless it's moving at rest too.
-          const [rest, next] = [frame[i], frame[i] + 1].map((f) =>
+          const [rest, next] = [frame[i], after(entry.icon, frame[i])].map((f) =>
             entry.icon.layers(f, 1, keys[i]),
           );
           return entry.icon.layers(frame[i], weights[i], key).map((layer, n) => {
@@ -1045,6 +1146,8 @@ export const playIcons = (canvas: HTMLCanvasElement, failed: () => void) => {
           ],
         }),
         show: 0,
+        frame: 0,
+        played: 0,
       };
     };
     return { device, load };
@@ -1235,14 +1338,31 @@ const convert = {
   },
 } satisfies Icon;
 
-// The key plays a clip under a © in glass, which fades in.
+// The mark's frames: the mascot's moves end to end, each drawing held HOLD.
+const FRAMES = (Object.keys(MOVES) as Move[]).flatMap((move) =>
+  MOVES[move].drawings.flatMap((drawing) =>
+    Array.from({ length: HOLD }, () => ({ move, drawing: DRAWINGS.indexOf(drawing) })),
+  ),
+);
+
+// The mascot in the key under a © in glass, which fades in, walking, stopping
+// to look around and sitting down at random.
 const mark = {
-  frames: 6 * FPS,
+  frames: FRAMES.length,
+  // Each move on to one that can follow it once done, picked by their odds.
+  next(i) {
+    const { move } = FRAMES[i];
+    if (FRAMES[i + 1]?.move === move) return i + 1;
+    const odds = Object.entries(MOVES[move].odds);
+    let pick = Math.random() * odds.reduce((sum, [, n]) => sum + n, 0);
+    const [after] = odds.find(([, n]) => (pick -= n) < 0)!;
+    return FRAMES.findIndex((frame) => frame.move === after);
+  },
   key: [72, 70, 35, 26, 16],
   layers(i, _, key) {
     const [x, y] = [key[0] - 32, key[1] + 24];
     return [
-      { box: key, z: 0, clip: "grow", frame: i % CLIPS.grow },
+      { box: key, z: 0, clip: "mascot", frame: FRAMES[i].drawing },
       { box: [x, y, 20, 20, 20], z: 1, glass: 0.05, flip: true },
       { box: [x, y, 10, 3, 0], turn: 124, sweep: 292, z: 2, glass: 0.14, flip: true },
     ];
