@@ -4,33 +4,37 @@
   --error-bg: color-mix(in srgb, var(--error) 5%, var(--bg));
 }
 
+/* An input flattened onto the page until it unfolds or sticks, so its
+   colours and edge ease in and out. */
 .message {
+  composes: input from global;
   --unfold: 0.3s cubic-bezier(0.7, 0, 0.175, 1);
+  --input-bg-1: var(--bg);
+  --input-bg-2: var(--bg);
   padding: 2px;
+  border-radius: 0;
+  box-shadow: none;
   color: var(--fg-secondary);
   letter-spacing: 0.05em;
   text-wrap: balance;
   font-size: var(--font-md);
-  background-color: var(--bg);
-  corner-shape: superellipse(1.45);
   transition:
     opacity 150ms,
     translate 150ms,
+    --input-bg-1 var(--unfold),
+    --input-bg-2 var(--unfold),
+    box-shadow var(--unfold),
     padding var(--unfold),
     border-radius var(--unfold);
 }
 
-.expanded {
-  composes: input from global;
-}
-
-.stuck {
-  composes: input from global;
-}
-
 .expanded,
 .stuck {
+  --input-bg-1: inherit;
+  --input-bg-2: inherit;
   padding: var(--radius);
+  border-radius: var(--radius);
+  box-shadow: 0 var(--input-edge) 0 0 var(--border-subtle) inset;
   &.error {
     --input-bg-2: var(--error-bg);
   }
