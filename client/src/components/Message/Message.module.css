@@ -16,6 +16,7 @@
   transition:
     opacity 150ms,
     translate 150ms,
+    visibility 150ms,
     background-color var(--unfold),
     padding var(--unfold),
     border-radius var(--unfold);

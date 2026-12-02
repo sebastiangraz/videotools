@@ -277,3 +277,9 @@
   --settings-mask: 1;
   --settings-opacity: 64%;
 }
+
+/* A message stuck to the top of the window gives way to the open settings. */
+:root:has(.settingsTrigger[data-popup-open]) [data-anchor-hidden] > .message {
+  opacity: 0;
+  visibility: hidden;
+}

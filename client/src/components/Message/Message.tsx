@@ -45,7 +45,13 @@ const centerOverAnchor = (
 // a <Message> is up or a MessageTrigger is hovered or focused; the message
 // wins, so it stays put until it is gone. A message, unlike an excerpt,
 // sticks to the top of the window once the page scrolls past it.
-export const MessageArea = ({ anchor }: { anchor: RefObject<HTMLElement | null> }) => {
+export const MessageArea = ({
+  anchor,
+  className,
+}: {
+  anchor: RefObject<HTMLElement | null>;
+  className?: string;
+}) => {
   const { active, message } = useSyncExternalStore(messages.subscribe, messages.getSnapshot);
   const [triggered, setTriggered] = useState(false);
   // The body is unfolded. A click on the message, links aside, toggles it; a
@@ -81,7 +87,12 @@ export const MessageArea = ({ anchor }: { anchor: RefObject<HTMLElement | null> 
         const error = !triggerShown && message?.kind === "error";
         return (
           <PreviewCardPopup
-            popupClassName={cx(styles.message, error && styles.error, expanded && styles.expanded)}
+            popupClassName={cx(
+              styles.message,
+              error && styles.error,
+              expanded && styles.expanded,
+              className,
+            )}
             anchor={anchor}
             side="bottom"
             align="start"

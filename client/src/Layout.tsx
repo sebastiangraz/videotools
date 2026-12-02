@@ -95,7 +95,7 @@ export const Layout = () => {
               dev
             </span>
           </h1>
-          <MessageArea anchor={titleRef} />
+          <MessageArea anchor={titleRef} className={styles.message} />
           {icon && <ToolIcon icon={icon} />}
         </header>
 
