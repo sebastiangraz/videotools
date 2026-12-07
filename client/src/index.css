@@ -39,11 +39,11 @@
   --quantize: calc-size(auto, round(up, size, 1px));
 
   --bg: light-dark(hsl(156, 20%, 94%), hsl(150, 10%, 6%));
-  --fg: light-dark(hsl(152, 74%, 5%), hsl(150, 28%, 85%));
+  --fg: light-dark(hsl(152, 74%, 5%), hsl(150, 40%, 87%));
 
   --bg-1: light-dark(
     color-mix(in srgb, var(--bg), var(--fg) 4%),
-    color-mix(in srgb, var(--bg), var(--fg) 4%)
+    color-mix(in srgb, var(--bg), var(--fg) 6%)
   );
   --fg-secondary: light-dark(
     color-mix(in srgb, var(--fg) 60%, transparent),
@@ -216,7 +216,7 @@ button {
 }
 
 :root {
-  --input-bg-1: color-mix(in srgb, var(--bg) 60%, var(--bg-1));
+  --input-bg-1: color-mix(in srgb, var(--bg) 62%, var(--bg-1));
   --input-bg-2: var(--bg-1);
 }
 
