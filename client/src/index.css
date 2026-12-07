@@ -70,9 +70,8 @@
 
   --shadow: color-mix(in srgb, #000 30%, transparent);
   --shadow-dir: 1;
-  --raised:
-    0 10px 20px 0px var(--shadow), 0 4px 6px -1px var(--shadow), 0 2px 4px -1px var(--shadow),
-    0 0 0 1px var(--border-subtle) inset;
+  --box-shadow:
+    0 10px 20px 0px var(--shadow), 0 4px 6px -1px var(--shadow), 0 2px 4px -1px var(--shadow);
 
   --radius: 1rem;
 }
@@ -89,9 +88,8 @@
     --shadow: color-mix(in srgb, var(--fg) 4%, transparent);
     --shadow-dir: -1;
     color-scheme: light;
-    --raised:
-      0 10px 20px 0px var(--shadow), 0 4px 6px -1px var(--shadow), 0 2px 4px -1px var(--shadow),
-      0 0 0 1px var(--border-subtle);
+    --box-shadow:
+      0 10px 20px 0px var(--shadow), 0 4px 6px -1px var(--shadow), 0 2px 4px -1px var(--shadow);
   }
 }
 

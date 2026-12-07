@@ -17,10 +17,6 @@
   display: grid;
   overflow: hidden;
   margin-bottom: 1rem;
-  /* border-radius: var(--radius);
-  corner-shape: superellipse(1.45);
-  background-color: var(--bg-1);
-  box-shadow: var(--raised); */
   cursor: pointer;
   container-type: inline-size;
   container-name: mark-preview-container;

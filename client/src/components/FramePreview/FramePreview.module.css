@@ -1,14 +1,10 @@
-/* The card: the canvas itself, sized by the frame drawn on it, or a box with
-   an aspect ratio of its own holding one (the sequence preview). */
 .framePreview {
+  composes: input from global;
   display: grid;
   position: relative;
   width: 14rem;
   max-width: 100%;
   height: auto;
-  box-shadow: var(--raised);
-  border-radius: var(--radius);
-  corner-shape: superellipse(1.45);
   overflow: hidden;
   background-color: var(--bg-1);
 }
