@@ -97,15 +97,22 @@
 .uploadLabel {
   display: flex;
   align-items: center;
-  gap: 0.3em;
   color: var(--fg-secondary);
   b {
     color: var(--fg);
     font-weight: inherit;
   }
+}
+
+.uploadIcon {
+  contain: inline-size;
+  display: flex;
+  justify-content: flex-end;
   svg {
+    flex-shrink: 0;
     width: 8px;
     height: 8px;
+    margin-inline-end: 0.3em;
   }
 }
 
