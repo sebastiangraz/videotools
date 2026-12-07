@@ -7,10 +7,10 @@ import {
   MARK_SIZES,
   markStays,
   type AmbientGlow,
-  type MarkFilter,
   type MarkPosition,
   type MarkSize,
   type MarkSizeSpec,
+  type MarkStyle,
   type MarkTuning,
   type MarkView,
 } from "./mark-config.js";
@@ -127,7 +127,7 @@ export function watermarkGraph(
   video: MediaInfo,
   logo: MediaInfo,
   {
-    filter,
+    style,
     bounds = { x: 0, y: 0, width: logo.width, height: logo.height },
     base = "yuv420p",
     pad = "[0:v]",
@@ -138,7 +138,7 @@ export function watermarkGraph(
     light,
     tuning,
   }: {
-    filter: MarkFilter;
+    style: MarkStyle;
     bounds?: Bounds;
     base?: "yuv420p" | "rgba";
     pad?: string;
@@ -194,7 +194,7 @@ export function watermarkGraph(
   const open = rgb ? "format=rgba" : `format=yuv420p,crop=${VW}:${VH}:0:0`;
   const onto = ([x, y]: (number | string)[]) =>
     rgb ? `overlay=x=${x}:y=${y}:format=auto,format=rgba` : `overlay=x=${x}:y=${y},format=yuv420p`;
-  if (filter === "plain" && view === "render") {
+  if (style === "plain" && view === "render") {
     return [
       `${pad}${open}[base]`,
       `[1:v]format=rgba${trim},${scaleLogo}${fading(LW, LH)}[logo]`,
@@ -224,10 +224,10 @@ export function watermarkGraph(
 
   // Frost only. A faint inverted backdrop (difference with white) keeps the
   // mark legible on white and black alike, whatever colour the logo is.
-  if (filter === "blur" && view === "render") {
+  if (style === "blur" && view === "render") {
     return [
       `${pad}${open},split[base][src]`,
-      `[src]crop=${CW}:${CH}:${CX}:${CY},${toRgb}format=rgba,format=gbrap,gblur=sigma=${(shorter * M.blurFilterRatio).toFixed(2)}:steps=2:planes=7,${box},${saturate(M.blurSaturation)},split[frost][under]`,
+      `[src]crop=${CW}:${CH}:${CX}:${CY},${toRgb}format=rgba,format=gbrap,gblur=sigma=${(shorter * M.blurStyleRatio).toFixed(2)}:steps=2:planes=7,${box},${saturate(M.blurSaturation)},split[frost][under]`,
       `[1:v]format=rgba${trim},${scaleLogo},pad=${BW}:${BH}:${G}:${G}:color=black@0,split[lg1][lg2]`,
       `[lg1]format=rgba,alphaextract,format=gray,split[mask][dmask]`,
       `[under]lutrgb=r=negval:g=negval:b=negval[inverted]`,

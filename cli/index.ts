@@ -24,8 +24,8 @@ import { progressBar, removeDir } from "@videotools/core/helpers";
 import { runTool } from "@videotools/core/tools/index";
 import { VALID_TECHNIQUES } from "@videotools/core/tools/loop";
 import {
-  MARK_FILTERS,
   MARK_SIZES,
+  MARK_STYLES,
   POSITIONS,
   shuffleRoute,
   type MarkPosition,
@@ -170,12 +170,12 @@ const COMMANDS: Record<
         values: Object.keys(MARK_SIZES).filter((size) => size !== "dev"),
         default: "medium",
       },
-      filter: { arg: "filter", values: MARK_FILTERS, default: "glass" },
+      style: { arg: "style", values: MARK_STYLES, default: "glass" },
       shuffle: { help: "randomly shuffle the --position value over time" },
       quality: QUALITY,
     },
     options: (values) => ({
-      filter: values.filter,
+      style: values.style,
       size: values.size,
       position: values.position,
       // A new one each file, as the page draws one each export.

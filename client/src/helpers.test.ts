@@ -53,12 +53,12 @@ describe("cliCommand", () => {
         logo: "logo.svg",
         position: "bottom-right",
         size: "medium",
-        filter: "glass",
+        style: "glass",
         shuffle: false,
         quality: 100,
       }),
     ).toBe(
-      'npx @videotools/cli MARK "clip.mp4" --logo "logo.svg" --position bottom-right --size medium --filter glass --quality 100',
+      'npx @videotools/cli MARK "clip.mp4" --logo "logo.svg" --position bottom-right --size medium --style glass --quality 100',
     );
   });
 

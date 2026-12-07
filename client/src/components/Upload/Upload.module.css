@@ -5,11 +5,12 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 0.75em;
-  padding: 1em;
+  column-gap: 0.5rem;
+  row-gap: 0.25rem;
+  padding: 0.5rem;
   min-height: 2.5rem;
-  font-size: var(--font-sm);
-  letter-spacing: 0.05em;
+  font-size: var(--font-md);
+  letter-spacing: 0.02em;
   color: var(--fg);
   cursor: pointer;
   outline: 1px solid transparent;
@@ -97,6 +98,11 @@
   display: flex;
   align-items: center;
   gap: 0.3em;
+  color: var(--fg-secondary);
+  b {
+    color: var(--fg);
+    font-weight: inherit;
+  }
   svg {
     width: 8px;
     height: 8px;

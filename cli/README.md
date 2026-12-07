@@ -96,7 +96,7 @@ npx @videotools/cli MARK <img.png|folder|glob> … --logo logo.svg
 --logo <png|svg>            the watermark (required)
 --position <at>             top-left|top|top-right|left|center|right|bottom-left|bottom|bottom-right (default: bottom-right)
 --size <size>               small|medium|large (default: medium)
---filter <filter>           plain|glass|blur (default: glass)
+--style <style>             plain|glass|blur (default: glass)
 --shuffle                   randomly shuffle the --position value over time
 --quality <n>               from 0 to 100 (default: 100)
 --out <dir>                 Override the default output directory (default: .)

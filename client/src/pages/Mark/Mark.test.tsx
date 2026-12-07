@@ -58,7 +58,7 @@ const stubVideo = (duration?: number) => {
 };
 
 describe("Mark", () => {
-  it("waits for a video and a PNG or SVG watermark on the mark tool, then offers filter mode", async () => {
+  it("waits for a video and a PNG or SVG watermark on the mark tool, then offers a style", async () => {
     const user = userEvent.setup();
     await renderApp("/mark");
 
@@ -143,7 +143,7 @@ describe("Mark", () => {
     expect(screen.queryByRole("button", { name: /shuffle/i })).not.toBeInTheDocument();
   });
 
-  it("previews the first frame through the engine once both are picked, and again when filter mode changes", async () => {
+  it("previews the first frame through the engine once both are picked, and again when the style changes", async () => {
     const user = userEvent.setup();
     stubVideo();
     const renderMock = stubPreview();
@@ -158,7 +158,7 @@ describe("Mark", () => {
 
     await waitFor(() => expect(renderMock).toHaveBeenCalledTimes(1));
     const body = previewed();
-    expect(body).toMatchObject({ filter: "glass", size: "medium" });
+    expect(body).toMatchObject({ style: "glass", size: "medium" });
     expect(body.frames).toEqual([{ image: expect.any(Blob), position: "bottom-right" }]);
     expect(body.frames[0].image).toHaveProperty("type", "image/jpeg");
     expect(body.logo).toHaveProperty("name", "logo.png");
@@ -172,14 +172,14 @@ describe("Mark", () => {
     await user.click(screen.getByRole("button", { name: /blur/i }));
     await waitFor(() => expect(renderMock).toHaveBeenCalledTimes(2));
     expect(previewed(1)).toMatchObject({
-      filter: "blur",
+      style: "blur",
       size: "medium",
     });
 
     await user.click(screen.getByRole("button", { name: /small/i }));
     await waitFor(() => expect(renderMock).toHaveBeenCalledTimes(3));
     expect(previewed(2)).toMatchObject({
-      filter: "blur",
+      style: "blur",
       size: "small",
     });
   });
@@ -384,7 +384,7 @@ describe("Mark", () => {
     expect(tool).toBe("mark");
     expect(files.map((file) => [video, logo].indexOf(file))).toEqual([0, 1]);
     expect(options).toEqual({
-      filter: "blur",
+      style: "blur",
       size: "small",
       position: "bottom-right",
       route: expect.any(Array),
@@ -404,7 +404,7 @@ describe("Mark", () => {
     await user.click(markButton());
 
     await engineRun();
-    expect(downloadedName()).toBe("clip_logo.png_fGlass_sMedium_pBottomRight_q100.mp4");
+    expect(downloadedName()).toBe("clip_logo.png_sGlass_sMedium_pBottomRight_q100.mp4");
   });
 
   it("shows its settings as the CLI's command, the files to fill in until picked and unshuffled for a still", async () => {
@@ -413,7 +413,7 @@ describe("Mark", () => {
     await showCommandLine(user);
     expect(
       screen.getByText(
-        'npx @videotools/cli MARK "<file|folder|glob>" --logo "<png|svg>" --position bottom-right --size medium --filter glass --quality 100',
+        'npx @videotools/cli MARK "<file|folder|glob>" --logo "<png|svg>" --position bottom-right --size medium --style glass --quality 100',
       ),
     ).toBeInTheDocument();
 
@@ -422,14 +422,14 @@ describe("Mark", () => {
     await user.click(screen.getByRole("button", { name: /shuffle/i }));
     expect(
       screen.getByText(
-        'npx @videotools/cli MARK "<file|folder|glob>" --logo "logo.png" --position bottom-right --size large --filter glass --shuffle --quality 100',
+        'npx @videotools/cli MARK "<file|folder|glob>" --logo "logo.png" --position bottom-right --size large --style glass --shuffle --quality 100',
       ),
     ).toBeInTheDocument();
 
     await pickSource(user, file("my shot.png", "image/png"));
     expect(
       screen.getByText(
-        'npx @videotools/cli MARK "my shot.png" --logo "logo.png" --position bottom-right --size large --filter glass --quality 100',
+        'npx @videotools/cli MARK "my shot.png" --logo "logo.png" --position bottom-right --size large --style glass --quality 100',
       ),
     ).toBeInTheDocument();
   });

@@ -20,9 +20,9 @@ import {
   MARK_TUNING,
   POSITIONS,
   shuffleRoute,
-  type MarkFilter,
   type MarkPosition,
   type MarkSize,
+  type MarkStyle,
   type MarkView,
 } from "@videotools/core/tools/mark-config";
 import { useMarkPreview, type MarkTuning } from "./useMarkPreview";
@@ -45,7 +45,7 @@ const SIZE_OPTIONS: { value: MarkSize; label: string }[] = [
   { value: "large", label: "Large" },
 ];
 
-const FILTER_OPTIONS: { value: MarkFilter; label: string }[] = [
+const STYLE_OPTIONS: { value: MarkStyle; label: string }[] = [
   { value: "plain", label: "Plain" },
   { value: "glass", label: "Glass" },
   { value: "blur", label: "Blur" },
@@ -75,7 +75,7 @@ export const Mark = () => {
   useUndecodableMessage(source.undecodable);
   const formatBlocker = useFormatBlocker(source.file, { stills: true }, source.nonSquare);
   const [watermark, setWatermark] = useState<File | null>(null);
-  const [filterMode, setFilterMode] = useState<MarkFilter>("glass");
+  const [styleMode, setStyleMode] = useState<MarkStyle>("glass");
   const [pickedSize, setPickedSize] = useState<Exclude<MarkSize, "dev">>("medium");
   const [position, setPosition] = useState<MarkPosition>("bottom-right");
   // Reshuffled for each export.
@@ -98,7 +98,7 @@ export const Mark = () => {
   const preview = useMarkPreview(
     source.file && hasFrames(source.file) ? source.file : null,
     watermark,
-    filterMode,
+    styleMode,
     size,
     position,
     shuffle,
@@ -139,7 +139,7 @@ export const Mark = () => {
       files: [source.file],
       extras: [watermark],
       options: {
-        filter: filterMode,
+        style: styleMode,
         size,
         position,
         route,
@@ -159,7 +159,7 @@ export const Mark = () => {
           <Upload
             accept={WATERMARK_ACCEPT}
             multiple={false}
-            pickerLabel="choose watermark"
+            kinds={["watermark"]}
             files={toList(watermark)}
             onFiles={pickWatermark}
           />
@@ -183,7 +183,7 @@ export const Mark = () => {
         logo: watermark?.name,
         position,
         size: pickedSize,
-        filter: filterMode,
+        style: styleMode,
         shuffle: shuffling,
         quality,
       })}
@@ -357,15 +357,15 @@ export const Mark = () => {
               shuffling={shuffling}
             />
           </div>
-          <div className={cx(form.formGroup, styles.markFilter)}>
-            <span id="markFilter" className={form.label}>
-              Filter
+          <div className={cx(form.formGroup, styles.markStyle)}>
+            <span id="markStyle" className={form.label}>
+              Style
             </span>
             <ToggleGroup
-              labelledBy="markFilter"
-              options={FILTER_OPTIONS}
-              value={filterMode}
-              onValueChange={setFilterMode}
+              labelledBy="markStyle"
+              options={STYLE_OPTIONS}
+              value={styleMode}
+              onValueChange={setStyleMode}
               disabled={run.busy}
             />
           </div>

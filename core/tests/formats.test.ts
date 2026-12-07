@@ -30,9 +30,9 @@ describe("formats", () => {
 
 describe("verboseName", () => {
   it("joins the base, the extras and the options, with the result's extension", () => {
-    expect(
-      verboseName("holiday-clip", ["logo.png"], { filter: "glass", quality: 100 }, "mp4"),
-    ).toBe("holiday-clip_logo.png_fGlass_q100.mp4");
+    expect(verboseName("holiday-clip", ["logo.png"], { style: "glass", quality: 100 }, "mp4")).toBe(
+      "holiday-clip_logo.png_sGlass_q100.mp4",
+    );
   });
 
   it("tells apart bases that start alike", () => {

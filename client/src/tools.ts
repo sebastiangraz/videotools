@@ -15,7 +15,7 @@ const STILL_ACCEPT = acceptOf(STILLS);
 const VIDEO_INPUT = {
   accept: VIDEO_ACCEPT,
   multiple: false,
-  pickerLabel: "choose video",
+  kinds: ["video"],
 };
 
 // `description`: tab preview card, keep under 100 characters. Kept out of
@@ -25,7 +25,7 @@ const TOOL_META: Record<
   {
     label: string;
     description: string;
-    input: { accept: string; multiple: boolean; pickerLabel: string };
+    input: { accept: string; multiple: boolean; kinds: string[] };
     actionLabel: string;
   }
 > = {
@@ -38,7 +38,7 @@ const TOOL_META: Record<
   sequence: {
     label: "Sequence",
     description: "Convert images to video",
-    input: { accept: "image/*", multiple: true, pickerLabel: "choose images" },
+    input: { accept: "image/*", multiple: true, kinds: ["images"] },
     actionLabel: "Create video",
   },
   speed: {
@@ -59,7 +59,7 @@ const TOOL_META: Record<
     input: {
       accept: `${VIDEO_ACCEPT},${STILL_ACCEPT}`,
       multiple: false,
-      pickerLabel: "choose video or image",
+      kinds: ["video", "image"],
     },
     actionLabel: "Mark",
   },

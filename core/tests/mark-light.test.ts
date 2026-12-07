@@ -197,18 +197,18 @@ describe("watermarkGraph with a tracked light", () => {
   it("aims a still light once, with no clock", () => {
     // Straight above the logo: as if MARK.lightAngle were 0.
     const above = watermarkGraph(video, logo, {
-      filter: "glass",
+      style: "glass",
       light: light([{ x: cx, y: 0 }]),
     });
     expect(above).not.toContain("sendcmd");
     const saved = MARK.lightAngle;
     MARK.lightAngle = 0;
     try {
-      expect(kernel(above)).toBe(kernel(watermarkGraph(video, logo, { filter: "glass" })));
+      expect(kernel(above)).toBe(kernel(watermarkGraph(video, logo, { style: "glass" })));
     } finally {
       MARK.lightAngle = saved;
     }
-    expect(kernel(above)).not.toBe(kernel(watermarkGraph(video, logo, { filter: "glass" })));
+    expect(kernel(above)).not.toBe(kernel(watermarkGraph(video, logo, { style: "glass" })));
   });
 
   it("re-aims a moving light every frame from a command file it writes", async () => {
@@ -223,7 +223,7 @@ describe("watermarkGraph with a tracked light", () => {
         ],
         file,
       );
-      const graph = watermarkGraph(video, logo, { filter: "glass", light: moving });
+      const graph = watermarkGraph(video, logo, { style: "glass", light: moving });
       expect(graph).toContain("sendcmd=f=");
       expect(graph).toContain("convolution@light0=");
       // One aimed crop per ambient glow.
@@ -238,15 +238,15 @@ describe("watermarkGraph with a tracked light", () => {
     }
   });
 
-  it("has no light to aim on the depth map or other filters", () => {
+  it("has no light to aim on the depth map or other styles", () => {
     const moving = light([
       { x: cx, y: 0 },
       { x: 0, y: cy },
     ]);
     for (const graph of [
-      watermarkGraph(video, logo, { filter: "glass", view: "displacement", light: moving }),
-      watermarkGraph(video, logo, { filter: "blur", light: moving }),
-      watermarkGraph(video, logo, { filter: "plain", light: moving }),
+      watermarkGraph(video, logo, { style: "glass", view: "displacement", light: moving }),
+      watermarkGraph(video, logo, { style: "blur", light: moving }),
+      watermarkGraph(video, logo, { style: "plain", light: moving }),
     ]) {
       expect(graph).not.toContain("sendcmd");
     }

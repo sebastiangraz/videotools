@@ -50,14 +50,14 @@ const UploadThumb = ({ file }: { file: File }) => {
 export const Upload = ({
   accept,
   multiple,
-  pickerLabel,
+  kinds,
   files,
   onFiles,
   meta,
 }: {
   accept: string;
   multiple: boolean;
-  pickerLabel: string;
+  kinds: string[];
   files: File[];
   onFiles: (files: File[]) => void;
   meta?: SourceMeta | null;
@@ -98,7 +98,7 @@ export const Upload = ({
       onDrop={drop}
     >
       <input
-        aria-label={pickerLabel}
+        aria-label={`choose ${kinds.join(" or ")}`}
         type="file"
         accept={accept}
         multiple={multiple}
@@ -106,33 +106,34 @@ export const Upload = ({
         className={styles.uploadInput}
       />
       {fileUploaded ? (
-        <span className={styles.uploadFile}>
-          <UploadThumb file={files[0]} />
-          <span>{files.length === 1 ? shortenFilename(files[0]) : `${files.length} files`}</span>
-        </span>
+        <>
+          <span className={styles.uploadFile}>
+            <UploadThumb file={files[0]} />
+            <span>{files.length === 1 ? shortenFilename(files[0]) : `${files.length} files`}</span>
+          </span>
+          <span className={styles.uploadMeta}>
+            {formatBytes(files.reduce((sum, f) => sum + f.size, 0))}
+            {meta && ` · ${meta.w}×${meta.h}`}
+            {meta?.fps && ` · ${Number(meta.fps.toFixed(2))} fps`}
+          </span>
+        </>
       ) : (
         <span className={styles.uploadLabel}>
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 8 8">
+          {/* <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 8 8">
             <path
               fill="currentColor"
               d="M4.354 2.356v4.641h-.707v-4.64L1.5 4.502l-.5-.5 3-3 3 3-.5.5z"
             />
+          </svg> */}
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 8 8">
+            <path stroke="currentColor" d="M4 7.822V1.178m2.947 2.947L4 1.178 1.053 4.125" />
           </svg>
 
-          <span>{pickerLabel}</span>
+          <span>
+            choose {kinds.flatMap((kind, i) => [i > 0 && " or ", <b key={kind}>{kind}</b>])}
+          </span>
         </span>
       )}
-      <span className={styles.uploadMeta}>
-        {fileUploaded ? (
-          <>
-            {formatBytes(files.reduce((sum, f) => sum + f.size, 0))}
-            {meta && ` · ${meta.w}×${meta.h}`}
-            {meta?.fps && ` · ${Number(meta.fps.toFixed(2))} fps`}
-          </>
-        ) : (
-          "or drop it here"
-        )}
-      </span>
     </label>
   );
 };
