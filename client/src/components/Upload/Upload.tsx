@@ -119,11 +119,14 @@ export const Upload = ({
         </>
       ) : (
         <span className={styles.uploadLabel}>
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 8 8">
+          {/* <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 8 8">
             <path
               fill="currentColor"
               d="M4.354 2.356v4.641h-.707v-4.64L1.5 4.502l-.5-.5 3-3 3 3-.5.5z"
             />
+          </svg> */}
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 8 8">
+            <path stroke="currentColor" d="M4 7.822V1.178m2.947 2.947L4 1.178 1.053 4.125" />
           </svg>
 
           <span>

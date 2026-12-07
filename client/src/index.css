@@ -197,6 +197,7 @@ button {
   text-transform: inherit;
   font-size: var(--font-md);
   min-height: var(--quantize);
+  letter-spacing: 0.02em;
   &:focus-visible {
     outline: 1px solid var(--border);
     outline-offset: 2px;
