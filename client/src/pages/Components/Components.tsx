@@ -112,7 +112,7 @@ export const Components = () => {
         />
       )}
 
-      <Upload accept="*" multiple pickerLabel="choose files" files={files} onFiles={setFiles} />
+      <Upload accept="*" multiple kinds={["files"]} files={files} onFiles={setFiles} />
 
       <div className={form.horizontal}>
         <div className={form.formGroup}>

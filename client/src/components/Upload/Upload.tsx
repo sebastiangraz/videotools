@@ -50,14 +50,14 @@ const UploadThumb = ({ file }: { file: File }) => {
 export const Upload = ({
   accept,
   multiple,
-  pickerLabel,
+  kinds,
   files,
   onFiles,
   meta,
 }: {
   accept: string;
   multiple: boolean;
-  pickerLabel: string;
+  kinds: string[];
   files: File[];
   onFiles: (files: File[]) => void;
   meta?: SourceMeta | null;
@@ -98,7 +98,7 @@ export const Upload = ({
       onDrop={drop}
     >
       <input
-        aria-label={pickerLabel}
+        aria-label={`choose ${kinds.join(" or ")}`}
         type="file"
         accept={accept}
         multiple={multiple}
@@ -126,7 +126,9 @@ export const Upload = ({
             />
           </svg>
 
-          <span>{pickerLabel}</span>
+          <span>
+            choose {kinds.flatMap((kind, i) => [i > 0 && " or ", <b key={kind}>{kind}</b>])}
+          </span>
         </span>
       )}
     </label>

@@ -34,7 +34,7 @@ describe("App", () => {
     await waitFor(() => expect(loopButton()).not.toHaveAttribute("data-popup-open"));
   });
 
-  const getUpload = (pickerLabel: RegExp) => screen.getByLabelText(pickerLabel).closest("label")!;
+  const getUpload = (label: RegExp) => screen.getByLabelText(label).closest("label")!;
 
   it("accepts a dropped file and enables the button", async () => {
     await renderApp();

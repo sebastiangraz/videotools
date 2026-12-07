@@ -159,7 +159,7 @@ export const Mark = () => {
           <Upload
             accept={WATERMARK_ACCEPT}
             multiple={false}
-            pickerLabel="choose watermark"
+            kinds={["watermark"]}
             files={toList(watermark)}
             onFiles={pickWatermark}
           />
