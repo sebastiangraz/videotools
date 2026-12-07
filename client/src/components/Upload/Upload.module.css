@@ -8,8 +8,8 @@
   gap: 0.75em;
   padding: 1em;
   min-height: 2.5rem;
-  font-size: var(--font-sm);
-  letter-spacing: 0.05em;
+  font-size: var(--font-md);
+  letter-spacing: 0.02em;
   color: var(--fg);
   cursor: pointer;
   outline: 1px solid transparent;

@@ -106,10 +106,17 @@ export const Upload = ({
         className={styles.uploadInput}
       />
       {fileUploaded ? (
-        <span className={styles.uploadFile}>
-          <UploadThumb file={files[0]} />
-          <span>{files.length === 1 ? shortenFilename(files[0]) : `${files.length} files`}</span>
-        </span>
+        <>
+          <span className={styles.uploadFile}>
+            <UploadThumb file={files[0]} />
+            <span>{files.length === 1 ? shortenFilename(files[0]) : `${files.length} files`}</span>
+          </span>
+          <span className={styles.uploadMeta}>
+            {formatBytes(files.reduce((sum, f) => sum + f.size, 0))}
+            {meta && ` · ${meta.w}×${meta.h}`}
+            {meta?.fps && ` · ${Number(meta.fps.toFixed(2))} fps`}
+          </span>
+        </>
       ) : (
         <span className={styles.uploadLabel}>
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 8 8">
@@ -122,17 +129,6 @@ export const Upload = ({
           <span>{pickerLabel}</span>
         </span>
       )}
-      <span className={styles.uploadMeta}>
-        {fileUploaded ? (
-          <>
-            {formatBytes(files.reduce((sum, f) => sum + f.size, 0))}
-            {meta && ` · ${meta.w}×${meta.h}`}
-            {meta?.fps && ` · ${Number(meta.fps.toFixed(2))} fps`}
-          </>
-        ) : (
-          "or drop it here"
-        )}
-      </span>
     </label>
   );
 };
