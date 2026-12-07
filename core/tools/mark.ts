@@ -12,13 +12,13 @@ import { openSource, preservedFormat, type Source } from "../source.js";
 import {
   MARK,
   MARK_TUNING,
-  isMarkFilter,
   isMarkPosition,
   isMarkSize,
+  isMarkStyle,
   isMarkView,
-  type MarkFilter,
   type MarkPosition,
   type MarkSize,
+  type MarkStyle,
   type MarkTuning,
   type MarkView,
 } from "./mark-config.js";
@@ -33,11 +33,11 @@ const PREVIEW_JPEG_Q = "3";
 const SVG_SIDE = { min: 512, max: 4096, fallback: 1920 };
 
 // Only the glass has a light to aim; the depth map shows none.
-const lit = (filter: MarkFilter, view: MarkView | undefined) =>
-  filter === "glass" && view !== "displacement";
+const lit = (style: MarkStyle, view: MarkView | undefined) =>
+  style === "glass" && view !== "displacement";
 
 type MarkLook = {
-  filter?: MarkFilter;
+  style?: MarkStyle;
   size?: MarkSize;
   position?: MarkPosition;
   view?: MarkView;
@@ -47,7 +47,7 @@ type MarkLook = {
 
 export function markLook(options: Record<string, unknown>): Required<Omit<MarkLook, "route">> {
   return {
-    filter: isMarkFilter(options.filter) ? options.filter : "glass",
+    style: isMarkStyle(options.style) ? options.style : "glass",
     size: isMarkSize(options.size) ? options.size : "medium",
     position: isMarkPosition(options.position) ? options.position : "bottom-right",
     view: isMarkView(options.view) ? options.view : "render",
@@ -71,7 +71,7 @@ async function markGraph(
 ): Promise<{ graph: string; logoPng: string }> {
   const [{ logoPng, logo, bounds }, light] = await Promise.all([
     opening,
-    lit(options.filter, options.view) ? followLight(ff, file, frame, workDir) : null,
+    lit(options.style, options.view) ? followLight(ff, file, frame, workDir) : null,
   ]);
   const graph = watermarkGraph(frame, logo, { ...options, bounds, light });
   await light?.write();
@@ -81,7 +81,7 @@ async function markGraph(
 async function addWatermark(
   job: Pick<ToolJob, "ff" | "workDir">,
   source: Source,
-  { logoFile, filter = "glass", ...look }: MarkLook & { logoFile: string },
+  { logoFile, style = "glass", ...look }: MarkLook & { logoFile: string },
 ): Promise<Render> {
   // An EXIF-rotated JPEG reaches the graph turned, so lay out by decoded size.
   const frame = source.still
@@ -94,7 +94,7 @@ async function addWatermark(
     openLogo(job.ff, logoFile, frame),
     {
       ...look,
-      filter,
+      style,
       // GIF/WebP/stills stay RGBA: yuv420p would lose alpha, odd sizes and chroma.
       base:
         source.format === "gif" || source.format === "webp" || source.still ? "rgba" : "yuv420p",
@@ -118,7 +118,7 @@ export async function renderWatermarkFrames(
   {
     frames,
     logoFile,
-    filter = "glass",
+    style = "glass",
     size = "medium",
     view = "render",
     tuning,
@@ -135,7 +135,7 @@ export async function renderWatermarkFrames(
       const frameDir = path.join(workDir, String(n));
       await fs.mkdir(frameDir, { recursive: true });
       const { graph, logoPng } = await markGraph({ ff, workDir: frameDir }, file, frame, opening, {
-        filter,
+        style,
         size,
         position,
         view,
@@ -221,7 +221,7 @@ async function logoBounds(ff: FFmpeg, logoFile: string, logo: MediaInfo): Promis
 // Inputs: the source, then the logo (PNG or SVG).
 export const mark: Tool = async (job) => {
   const { workDir, inputs, options } = job;
-  const { filter, size, position, view, tuning } = markLook(options);
+  const { style, size, position, view, tuning } = markLook(options);
   const route =
     Array.isArray(options.route) && options.route.every(isMarkPosition) ? options.route : [];
   const quality = clampInt(options.quality, ...RANGES.quality, 90);
@@ -233,12 +233,12 @@ export const mark: Tool = async (job) => {
   const logoPath = path.join(workDir, `logo${fileExt(inputs[1].name, ".png")}`);
   await inputs[1].save(logoPath);
   console.log(
-    `Adding watermark to ${format} (${size}, ${filter}, ${position}${route.length > 1 ? " shuffled" : ""}, quality ${quality})...`,
+    `Adding watermark to ${format} (${size}, ${style}, ${position}${route.length > 1 ? " shuffled" : ""}, quality ${quality})...`,
   );
 
   const render = await addWatermark(job, source, {
     logoFile: logoPath,
-    filter,
+    style,
     size,
     position,
     view,

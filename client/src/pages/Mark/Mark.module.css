@@ -176,7 +176,7 @@
 }
 
 .markSize,
-.markFilter,
+.markStyle,
 .markPosition {
   display: grid;
   grid-template-rows: subgrid;
@@ -185,7 +185,7 @@
 .markSize {
   grid-area: 1 / 1 / span 2;
 }
-.markFilter {
+.markStyle {
   grid-area: 4 / 1 / span 2;
 }
 
@@ -193,7 +193,7 @@
   grid-area: 1 / 2 / -1;
   grid-template-columns: subgrid;
   /* A square spanning rows 2–5. Its width is spelled out because Safari sizes the auto
-     column before the stretch, so an aspect-ratio width spilled over Size and Filter. Rows
+     column before the stretch, so an aspect-ratio width spilled over Size and Style. Rows
      2–5 are two toggle groups (2.5rem), a label (1lh at --font-sm), the 0.5rem spacer and
      three 0.5rem gaps. */
   & > :last-child {

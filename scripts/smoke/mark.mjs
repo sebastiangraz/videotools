@@ -25,7 +25,7 @@ const MARK_LOOKS = {
   debug: ["clear", "rim"].map((view) => ({ size: SIZES[0], view })),
   depthmap: SIZES.map((size) => ({ size, view: "displacement" })),
 };
-const OPTIONS = { filter: "glass", position: "center", quality: 100 };
+const OPTIONS = { style: "glass", position: "center", quality: 100 };
 const MARK_VIDEOS = [
   "abstract.mp4",
   "banana.mp4",

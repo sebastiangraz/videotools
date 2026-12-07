@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   MARK,
-  MARK_FILTERS,
   MARK_POSITIONS,
   MARK_SIZES,
+  MARK_STYLES,
   MARK_VIEWS,
   shuffleRoute,
 } from "../tools/mark-config.js";
@@ -256,8 +256,8 @@ describe("watermarkGraph", () => {
   it("crops a logo to its visible bounds and lays it out by them", () => {
     const bounds = { x: 50, y: 160, width: 300, height: 80 };
     const l = watermarkLayout(video, bounds);
-    for (const filter of MARK_FILTERS) {
-      const graph = watermarkGraph(video, logo, { filter, bounds });
+    for (const style of MARK_STYLES) {
+      const graph = watermarkGraph(video, logo, { style, bounds });
       expect(graph).toContain("[1:v]format=rgba,crop=300:80:50:160,");
       expect(graph).toContain(`scale=${l.LW}:${l.LH}:`);
     }
@@ -265,8 +265,8 @@ describe("watermarkGraph", () => {
 
   it("keeps an RGBA base out of YUV, and whole", () => {
     const odd = info(321, 241, "gif");
-    for (const filter of MARK_FILTERS) {
-      const graph = watermarkGraph(odd, logo, { filter, base: "rgba" });
+    for (const style of MARK_STYLES) {
+      const graph = watermarkGraph(odd, logo, { style, base: "rgba" });
       expect(graph).not.toMatch(/yuv|color_matrix/);
       expect(graph).toMatch(/^\[0:v\]format=rgba[,[]/);
       expect(graph).toMatch(/:format=auto,format=rgba\[out\]$/);
@@ -275,16 +275,16 @@ describe("watermarkGraph", () => {
 
   it("composites video in yuv420p, cropped to even dimensions", () => {
     const odd = info(321, 241, "h264");
-    for (const filter of MARK_FILTERS) {
-      const graph = watermarkGraph(odd, logo, { filter });
+    for (const style of MARK_STYLES) {
+      const graph = watermarkGraph(odd, logo, { style });
       expect(graph).toMatch(/^\[0:v\]format=yuv420p,crop=320:240:0:0/);
       expect(graph).toMatch(/,format=yuv420p\[out\]$/);
     }
   });
 
   it("takes the video from the stream it is told to", () => {
-    for (const filter of MARK_FILTERS) {
-      const graph = watermarkGraph(video, logo, { filter, pad: "[0:v:1]" });
+    for (const style of MARK_STYLES) {
+      const graph = watermarkGraph(video, logo, { style, pad: "[0:v:1]" });
       expect(graph).toMatch(/^\[0:v:1\]format=yuv420p/);
       expect(graph).not.toContain("[0:v]");
     }
@@ -292,22 +292,22 @@ describe("watermarkGraph", () => {
 
   it("lays the logo out at the size it is given", () => {
     const l = watermarkLayout(video, logo, "small");
-    for (const filter of MARK_FILTERS) {
-      const graph = watermarkGraph(video, logo, { filter, size: "small" });
+    for (const style of MARK_STYLES) {
+      const graph = watermarkGraph(video, logo, { style, size: "small" });
       expect(graph).toContain(`scale=${l.LW}:${l.LH}:`);
     }
   });
 
   it("lays the logo out where it is told", () => {
     const l = watermarkLayout(video, logo, "medium", "top-left");
-    for (const filter of MARK_FILTERS) {
-      const graph = watermarkGraph(video, logo, { filter, position: "top-left" });
+    for (const style of MARK_STYLES) {
+      const graph = watermarkGraph(video, logo, { style, position: "top-left" });
       // plain overlays the logo itself; the glass filters its box, cut from
       // their padded cell a multiple of 8 in, an edge's guard kept
       const [x, y] = /.*overlay=x=(\d+):y=(\d+)/.exec(graph)!.slice(1).map(Number);
       const guard = l.LX - x;
       expect(l.LY - y).toBe(guard);
-      if (filter === "plain") expect(guard).toBe(0);
+      if (style === "plain") expect(guard).toBe(0);
       else {
         expect(guard).toBeGreaterThanOrEqual(Math.min(8, l.margin));
         expect(guard).toBeLessThanOrEqual(l.margin);
@@ -323,7 +323,7 @@ describe("watermarkGraph", () => {
     for (const size of Object.keys(MARK_SIZES) as (keyof typeof MARK_SIZES)[]) {
       for (const position of Object.keys(MARK_POSITIONS) as (keyof typeof MARK_POSITIONS)[]) {
         const l = watermarkLayout(video, logo, size, position);
-        const graph = watermarkGraph(video, logo, { filter: "glass", size, position });
+        const graph = watermarkGraph(video, logo, { style: "glass", size, position });
         const [, w, h, x, y, sigma] =
           /pad=(\d+):(\d+):(\d+):(\d+):[^;]*gblur=sigma=([\d.]+)[^;]*\[shadow\]/
             .exec(graph)!
@@ -344,23 +344,21 @@ describe("watermarkGraph", () => {
   it("follows its route a stop per stay, clear at each move", () => {
     const clip = { ...video, duration: 60 };
     const route = ["left", "top-right", "bottom", "center"] as const;
-    for (const filter of MARK_FILTERS) {
-      const graph = watermarkGraph(clip, logo, { filter, position: "left", route: [...route] });
+    for (const style of MARK_STYLES) {
+      const graph = watermarkGraph(clip, logo, { style, position: "left", route: [...route] });
       // Each stop's corner in turn, as the mark's (last) overlay picks them
       const [, xs, ys] = /.*overlay=x='[^;]+;([^']+)':y='[^;]+;([^']+)'/.exec(graph)!;
       const stops = xs.split("+").map((x, i) => `${parseInt(x)},${parseInt(ys.split("+")[i])}`);
       // The same way in from the logo's corner at every stop
       const guard = watermarkLayout(clip, logo, "medium", route[0]).LX - parseInt(xs);
-      expect(guard).toBeLessThanOrEqual(
-        filter === "plain" ? 0 : watermarkLayout(clip, logo).margin,
-      );
+      expect(guard).toBeLessThanOrEqual(style === "plain" ? 0 : watermarkLayout(clip, logo).margin);
       const corner = (position: (typeof route)[number]) => {
         const l = watermarkLayout(clip, logo, "medium", position);
         return `${l.LX - guard},${l.LY - guard}`;
       };
       expect(stops).toEqual(route.map(corner));
       expect(graph).toContain("[clock]");
-      expect(watermarkGraph(clip, logo, { filter })).not.toContain("[clock]");
+      expect(watermarkGraph(clip, logo, { style })).not.toContain("[clock]");
     }
   });
 
@@ -368,7 +366,7 @@ describe("watermarkGraph", () => {
     const stays = (cadences: number) => {
       const duration = cadences * MARK.rotateCadence;
       const graph = watermarkGraph({ ...video, duration }, logo, {
-        filter: "plain",
+        style: "plain",
         route: ["top", "bottom"],
       });
       // The stay's length and the last stay's index, as the stop is picked
@@ -386,8 +384,8 @@ describe("watermarkGraph", () => {
   });
 
   it("stays put while rotating a clip of unknown length", () => {
-    expect(watermarkGraph(video, logo, { filter: "glass", route: ["top", "bottom"] })).toBe(
-      watermarkGraph(video, logo, { filter: "glass" }),
+    expect(watermarkGraph(video, logo, { style: "glass", route: ["top", "bottom"] })).toBe(
+      watermarkGraph(video, logo, { style: "glass" }),
     );
   });
 
@@ -395,11 +393,11 @@ describe("watermarkGraph", () => {
     // 1080p: a 2px rim at medium, one erosion per px; at small, whole
     // erosions and a mixed-in share of one more for any fraction left
     const erosions = (graph: string) => graph.match(/\berosion\b/g)?.length;
-    const base = watermarkGraph(video, logo, { filter: "glass" });
+    const base = watermarkGraph(video, logo, { style: "glass" });
     expect(erosions(base)).toBe(2);
     expect(base).not.toContain("[er3]");
     const small = watermarkGraph(video, logo, {
-      filter: "glass",
+      style: "glass",
       size: "small",
     });
     const width = 2 * MARK_SIZES.small.rim;
@@ -426,11 +424,11 @@ describe("watermarkGraph", () => {
     return { rim: Number(rim), glint: Number(glint) };
   };
 
-  it("shows the displacement map over an olive frame, whatever the filter", () => {
-    const glass = watermarkGraph(video, logo, { filter: "glass" });
-    for (const filter of MARK_FILTERS) {
+  it("shows the displacement map over an olive frame, whatever the style", () => {
+    const glass = watermarkGraph(video, logo, { style: "glass" });
+    for (const style of MARK_STYLES) {
       const graph = watermarkGraph(video, logo, {
-        filter,
+        style,
         view: "displacement",
       });
       // The frame painted no-shift olive, the maps' red x and green y laid on it
@@ -444,10 +442,10 @@ describe("watermarkGraph", () => {
     }
   });
 
-  it("clears the glass of all but its refraction, over the frame, whatever the filter", () => {
-    const glass = watermarkGraph(video, logo, { filter: "glass" });
-    for (const filter of MARK_FILTERS) {
-      const graph = watermarkGraph(video, logo, { filter, view: "clear" });
+  it("clears the glass of all but its refraction, over the frame, whatever the style", () => {
+    const glass = watermarkGraph(video, logo, { style: "glass" });
+    for (const style of MARK_STYLES) {
+      const graph = watermarkGraph(video, logo, { style, view: "clear" });
       expect(graph).not.toContain("drawbox");
       expect(graph).toContain("remap=");
       // No frost; shadow, rim and glint all transparent
@@ -460,12 +458,12 @@ describe("watermarkGraph", () => {
     }
   });
 
-  it("keeps only the rim, as tuned, over a dimmed frame, whatever the filter", () => {
-    const glass = watermarkGraph(video, logo, { filter: "glass" });
+  it("keeps only the rim, as tuned, over a dimmed frame, whatever the style", () => {
+    const glass = watermarkGraph(video, logo, { style: "glass" });
     const rimPaint = (graph: string) => /\[rf3\][^;]*\[paint\]/.exec(graph)?.[0];
     const rimLight = (graph: string) => /\[h4\][^;]*\[light\]/.exec(graph)?.[0];
-    for (const filter of MARK_FILTERS) {
-      const graph = watermarkGraph(video, logo, { filter, view: "rim" });
+    for (const style of MARK_STYLES) {
+      const graph = watermarkGraph(video, logo, { style, view: "rim" });
       expect(graph).not.toContain("drawbox");
       // The frame dimmed where it shows; the rim still paints off the original
       expect(graph).toMatch(
@@ -485,25 +483,25 @@ describe("watermarkGraph", () => {
 
   it("boosts the cores by the core gain given, else the tuned one", () => {
     const coreLut = (graph: string) => /clip\(val\*([\d.e-]+),0,1\)/.exec(graph)?.[1];
-    const tuned = watermarkGraph(video, logo, { filter: "glass" });
+    const tuned = watermarkGraph(video, logo, { style: "glass" });
     expect(coreLut(tuned)).toBe((MARK.coreGain / 65535).toPrecision(6));
-    expect(
-      coreLut(watermarkGraph(video, logo, { filter: "glass", tuning: { coreGain: 20 } })),
-    ).toBe((20 / 65535).toPrecision(6));
+    expect(coreLut(watermarkGraph(video, logo, { style: "glass", tuning: { coreGain: 20 } }))).toBe(
+      (20 / 65535).toPrecision(6),
+    );
   });
 
   it("renders the mark by default", () => {
     expect(MARK_VIEWS).toContain("render");
-    for (const filter of MARK_FILTERS) {
-      expect(watermarkGraph(video, logo, { filter, view: "render" })).toBe(
-        watermarkGraph(video, logo, { filter }),
+    for (const style of MARK_STYLES) {
+      expect(watermarkGraph(video, logo, { style, view: "render" })).toBe(
+        watermarkGraph(video, logo, { style }),
       );
     }
   });
 
   it("leaves a logo that fills its canvas alone", () => {
-    for (const filter of MARK_FILTERS) {
-      const graph = watermarkGraph(video, logo, { filter });
+    for (const style of MARK_STYLES) {
+      const graph = watermarkGraph(video, logo, { style });
       expect(graph).not.toMatch(/\[1:v\]format=rgba,crop=/);
     }
   });

@@ -85,13 +85,13 @@ export const MARK = {
   // Drop shadow opacity.
   shadowOpacity: 0.08,
 
-  // Blur filter blur fraction of the width and height minimum.
-  blurFilterRatio: 0.016,
-  // Blur filter backdrop saturation multiplier with no change at 1.
+  // Blur style blur fraction of the width and height minimum.
+  blurStyleRatio: 0.016,
+  // Blur style backdrop saturation multiplier with no change at 1.
   blurSaturation: 1.8,
-  // Blur filter difference layer opacity, a white fill in the logo's shape.
+  // Blur style difference layer opacity, a white fill in the logo's shape.
   blurDifference: 0.12,
-  // Blur filter logo pixel opacity over the frost.
+  // Blur style logo pixel opacity over the frost.
   blurLogoOpacity: 0.05,
 
   // Rotation seconds at each position, fades included, at least: the clip
@@ -156,10 +156,10 @@ export const shuffleRoute = (start: MarkPosition): MarkPosition[] => {
   return route;
 };
 
-export const MARK_FILTERS = ["plain", "glass", "blur"] as const;
-export type MarkFilter = (typeof MARK_FILTERS)[number];
-export const isMarkFilter = (value: unknown): value is MarkFilter =>
-  MARK_FILTERS.includes(value as MarkFilter);
+export const MARK_STYLES = ["plain", "glass", "blur"] as const;
+export type MarkStyle = (typeof MARK_STYLES)[number];
+export const isMarkStyle = (value: unknown): value is MarkStyle =>
+  MARK_STYLES.includes(value as MarkStyle);
 
 export const MARK_VIEWS = ["render", "displacement", "clear", "rim"] as const;
 export type MarkView = (typeof MARK_VIEWS)[number];

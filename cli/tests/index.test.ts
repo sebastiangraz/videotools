@@ -4,7 +4,7 @@ import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { FORMATS, SEQUENCE_FORMATS, TOOL_IDS, type ToolId } from "@videotools/core/formats";
 import { VALID_TECHNIQUES } from "@videotools/core/tools/loop";
-import { MARK_FILTERS, POSITIONS } from "@videotools/core/tools/mark-config";
+import { MARK_STYLES, POSITIONS } from "@videotools/core/tools/mark-config";
 import { cliCommand } from "../../client/src/helpers.js";
 import { execBinary } from "../exec.js";
 import pkg from "../package.json" with { type: "json" };
@@ -89,8 +89,8 @@ describe.concurrent("videotools", () => {
     ["mark", ["--logo", logo, "--size", "dev"], "--size must be one of small, medium, large"],
     [
       "mark",
-      ["--logo", logo, "--filter", "frost"],
-      `--filter must be one of ${MARK_FILTERS.join(", ")}`,
+      ["--logo", logo, "--style", "frost"],
+      `--style must be one of ${MARK_STYLES.join(", ")}`,
     ],
   ])("%s turns away %j, naming what its page offers", async (tool, flags, message) => {
     const { code, stderr } = await cli(tool, clip, ...flags);
@@ -129,7 +129,7 @@ describe.concurrent("videotools", () => {
       logo: n % 2 ? undefined : "my logo.svg",
       position,
       size: ["small", "medium", "large"][n % 3],
-      filter: MARK_FILTERS[(n + 1) % 3],
+      style: MARK_STYLES[(n + 1) % 3],
       shuffle: n % 2 === 0,
       // The knob's ends and between
       quality: Math.round((n / (POSITIONS.length - 1)) * 100),

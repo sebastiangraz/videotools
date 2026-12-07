@@ -61,8 +61,8 @@ const CASES = {
       (d, fps) => (Math.round(d * fps) - Math.round(0.5 * fps)) / fps,
     ],
   ],
-  mark: [["mark", { filter: "plain", quality: 100 }]],
-  "mark-glass": [["mark", { filter: "glass", size: "dev", position: "center", quality: 100 }]],
+  mark: [["mark", { style: "plain", quality: 100 }]],
+  "mark-glass": [["mark", { style: "glass", size: "dev", position: "center", quality: 100 }]],
   ...Object.fromEntries(
     SEQUENCE_FORMATS.map((id) => [`sequence-${id}`, [["sequence", { format: id, quality: 100 }]]]),
   ),

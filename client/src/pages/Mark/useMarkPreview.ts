@@ -5,9 +5,9 @@ import { useErrorMessage } from "@src/hooks/useMessage";
 import {
   markStays,
   type MARK_TUNING,
-  type MarkFilter,
   type MarkPosition,
   type MarkSize,
+  type MarkStyle,
   type MarkView,
 } from "@videotools/core/tools/mark-config";
 
@@ -44,7 +44,7 @@ const grabFrame = ({ image, width, height }: Frame) =>
 export function useMarkPreview(
   source: File | null,
   watermark: File | null,
-  filterMode: MarkFilter,
+  styleMode: MarkStyle,
   size: MarkSize,
   position: MarkPosition,
   route: MarkPosition[] | null,
@@ -81,13 +81,13 @@ export function useMarkPreview(
               position: stopAt(route ?? [position], stays, n / frameBlobs.length),
             })),
             logo: watermark,
-            filter: filterMode,
+            style: styleMode,
             size,
             view,
             tuning,
           }
         : null,
-    [frameBlobs, watermark, filterMode, size, position, route, stays, view, tuning],
+    [frameBlobs, watermark, styleMode, size, position, route, stays, view, tuning],
   );
 
   useEffect(() => () => previewUrls.forEach((url) => URL.revokeObjectURL(url)), [previewUrls]);
