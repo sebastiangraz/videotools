@@ -17,6 +17,7 @@ import { ICONS } from "@src/icons";
 import { TOOLS } from "@src/tools";
 import { cliCommand } from "@src/helpers";
 import form from "@src/form.module.css";
+import styles from "./Components.module.css";
 
 const TOGGLE_OPTIONS = [
   { value: "on", label: "On" },
@@ -52,14 +53,14 @@ export const Components = () => {
 
   return (
     <Page title="Components">
-      <div style={{ display: "flex", justifyContent: "space-around" }}>
+      <div className={styles.icons}>
         {TOOLS.map((t) => (
           <ToolIcon key={t.value} icon={ICONS[t.value]} />
         ))}
       </div>
       <Command>{cliCommand("convert", files, { quality: slider })}</Command>
 
-      <div className={form.horizontal}>
+      <div className={styles.switches}>
         <div className={form.switchRow}>
           <Switch id="disabled" checked={disabled} onCheckedChange={setDisabled} disabled={false} />
           <label htmlFor="disabled" className={form.label}>
@@ -114,7 +115,7 @@ export const Components = () => {
 
       <Upload accept="*" multiple kinds={["files"]} files={files} onFiles={setFiles} />
 
-      <div className={form.horizontal}>
+      <div className={styles.fields}>
         <div className={form.formGroup}>
           <label htmlFor="select" className={form.label}>
             Select
@@ -127,7 +128,7 @@ export const Components = () => {
             disabled={disabled}
           />
         </div>
-        <div className={form.formGroup} style={{ flex: "none" }}>
+        <div className={form.formGroup}>
           <span id="toggle-grid" className={form.label}>
             Grid
           </span>
@@ -183,7 +184,7 @@ export const Components = () => {
         </div>
       </div>
 
-      <div className={form.horizontal}>
+      <div className={styles.rotaries}>
         <SliderRotary
           label={`Rotary ${slider}`}
           value={slider}
@@ -252,7 +253,7 @@ export const Components = () => {
         />
       </div>
 
-      <div className={form.horizontal}>
+      <div className={styles.buttons}>
         <Button disabled={disabled}>Primary</Button>
         <Button variant="secondary" disabled={disabled}>
           Secondary
