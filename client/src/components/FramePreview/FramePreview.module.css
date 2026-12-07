@@ -6,6 +6,9 @@
   max-width: 100%;
   height: auto;
   overflow: hidden;
+  box-shadow:
+    var(--box-shadow),
+    0 var(--input-edge) 0 0 var(--border-subtle) inset;
   background-color: var(--bg-1);
 }
 
