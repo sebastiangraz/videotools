@@ -62,23 +62,27 @@ const mascot = (set: string) =>
     .map((path) => MASCOT[path]);
 const SIT = mascot("sit");
 
-// The odds of each move the mascot can start standing, and sitting: it sits
-// down twice as often as it walks on.
-const STANDING = { walk: 2, stop: 1, walkToSit: 4 };
+// The odds of each move the mascot can start stopped, standing, and sitting:
+// it sits down twice as often as it walks on, and never stops twice in a row.
+const STOPPED = { walk: 2, walkToSit: 4 };
+const STANDING = { ...STOPPED, stop: 2 };
 const SITTING = { sitIdle: 2, sitToWalk: 1 };
 type Move = keyof typeof STANDING | keyof typeof SITTING;
 // The mascot's moves: its drawings in turn, each held HOLD frames, and the
-// odds of the moves that can follow, as it ends standing or sitting.
+// odds of the moves that can follow, as it ends stopped, standing or sitting.
 const HOLD = 11;
 const MOVES: Record<Move, { drawings: string[]; odds: Partial<Record<Move, number>> }> = {
   walk: { drawings: mascot("walk"), odds: STANDING },
-  stop: { drawings: mascot("stop"), odds: STANDING },
+  stop: { drawings: mascot("stop"), odds: STOPPED },
   walkToSit: { drawings: SIT, odds: SITTING },
   sitIdle: { drawings: mascot("idle"), odds: SITTING },
   // The sit backwards, bar its first drawing: the first of every standing
   // move, which follows.
   sitToWalk: { drawings: SIT.slice(1).toReversed(), odds: STANDING },
 };
+// The fewest and most times in a row a move that can follow itself plays
+// before the odds pick what follows.
+const PLAYS = [2, 4];
 // Each drawing the moves show, once.
 const DRAWINGS = [...new Set(Object.values(MOVES).flatMap((move) => move.drawings))];
 
@@ -1338,10 +1342,13 @@ const convert = {
   },
 } satisfies Icon;
 
-// The mark's frames: the mascot's moves end to end, each drawing held HOLD.
+// The mark's frames: the mascot's moves end to end, each drawing held HOLD, a
+// move that can follow itself once for each of its plays in a row.
 const FRAMES = (Object.keys(MOVES) as Move[]).flatMap((move) =>
-  MOVES[move].drawings.flatMap((drawing) =>
-    Array.from({ length: HOLD }, () => ({ move, drawing: DRAWINGS.indexOf(drawing) })),
+  Array.from({ length: move in MOVES[move].odds ? PLAYS[1] : 1 }).flatMap((_, play) =>
+    MOVES[move].drawings.flatMap((drawing) =>
+      Array.from({ length: HOLD }, () => ({ move, play, drawing: DRAWINGS.indexOf(drawing) })),
+    ),
   ),
 );
 
@@ -1349,10 +1356,17 @@ const FRAMES = (Object.keys(MOVES) as Move[]).flatMap((move) =>
 // to look around and sitting down at random.
 const mark = {
   frames: FRAMES.length,
-  // Each move on to one that can follow it once done, picked by their odds.
+  // Each move played over until it has played the fewest PLAYS, then again
+  // unless it stops, 1 time in the counts still open so each is as likely;
+  // then on to one that can follow it, picked by their odds.
   next(i) {
-    const { move } = FRAMES[i];
-    if (FRAMES[i + 1]?.move === move) return i + 1;
+    const { move, play } = FRAMES[i];
+    const [fewest, most] = PLAYS;
+    if (
+      FRAMES[i + 1]?.move === move &&
+      (FRAMES[i + 1].play === play || play + 1 < fewest || Math.random() * (most - play) >= 1)
+    )
+      return i + 1;
     const odds = Object.entries(MOVES[move].odds);
     let pick = Math.random() * odds.reduce((sum, [, n]) => sum + n, 0);
     const [after] = odds.find(([, n]) => (pick -= n) < 0)!;
