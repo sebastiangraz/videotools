@@ -208,13 +208,13 @@
   @media (max-width: 480px) {
     grid-area: 7 / 1 / span 2;
     & > * {
-      width: 5rem;
+      width: 7rem;
     }
     & > :last-child {
       align-self: start;
       justify-self: start;
       padding: 0.5rem;
-      width: 5rem;
+      width: 7rem;
       aspect-ratio: 1;
     }
   }
