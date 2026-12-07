@@ -38,7 +38,7 @@
   --font-md: 10px;
   --quantize: calc-size(auto, round(up, size, 1px));
 
-  --bg: light-dark(hsl(156, 20%, 94%), hsl(150, 10%, 6%));
+  --bg: light-dark(hsl(156, 20%, 94%), hsl(150, 10%, 5.75%));
   --fg: light-dark(hsl(152, 74%, 5%), hsl(150, 40%, 87%));
 
   --bg-1: light-dark(
