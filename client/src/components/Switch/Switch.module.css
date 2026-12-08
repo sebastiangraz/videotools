@@ -39,9 +39,6 @@
 
 :root[data-theme-invert] .root {
   --fill: var(--fg-secondary);
-  &::before {
-    box-shadow: 0 var(--input-edge) 0 0 color-mix(in srgb, var(--tint) 8%, var(--fill)) inset;
-  }
 }
 
 .thumb {

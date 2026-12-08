@@ -45,7 +45,7 @@
 .arc {
   r: var(--ring);
   fill: none;
-  stroke: var(--border-subtle);
+  stroke: var(--bg-2);
   stroke-width: 0.15rem;
   stroke-linecap: round;
 }
@@ -64,10 +64,7 @@
 }
 
 .pipActive {
-  fill: light-dark(
-    color-mix(in srgb, var(--fg) 40%, var(--bg)),
-    color-mix(in srgb, var(--fg) 32%, var(--bg))
-  );
+  fill: var(--fg-tertiary);
 }
 
 .pipEaten {

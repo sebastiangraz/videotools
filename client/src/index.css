@@ -45,23 +45,21 @@
     color-mix(in srgb, var(--bg), var(--fg) 4%),
     color-mix(in srgb, var(--bg), var(--fg) 6%)
   );
-  --fg-secondary: light-dark(
-    color-mix(in srgb, var(--fg) 60%, var(--bg)),
-    color-mix(in srgb, var(--fg) 56%, var(--bg))
+  --bg-2: light-dark(
+    color-mix(in srgb, var(--bg), var(--fg) 10%),
+    color-mix(in srgb, var(--bg), var(--fg) 8%)
+  );
+  --border: light-dark(
+    color-mix(in srgb, var(--bg), var(--fg) 16%),
+    color-mix(in srgb, var(--bg), var(--fg) 8%)
   );
   --fg-tertiary: light-dark(
-    color-mix(in srgb, var(--fg) 40%, var(--bg)),
-    color-mix(in srgb, var(--fg) 32%, var(--bg))
+    color-mix(in srgb, var(--bg), var(--fg) 40%),
+    color-mix(in srgb, var(--bg), var(--fg) 32%)
   );
-  /* N% of --tint mixes in N% of --fg in light mode and half that in dark */
-  --tint: light-dark(var(--fg), color-mix(in srgb, var(--fg), var(--bg)));
-  --border: color-mix(in srgb, var(--tint) 16%, var(--bg));
-  --border-subtle: color-mix(in srgb, var(--tint) 8%, var(--bg-1));
-  /* Over the middle of the .input gradient */
-  --edge: color-mix(
-    in srgb,
-    var(--tint) 8%,
-    color-mix(in srgb, var(--input-bg-1), var(--input-bg-2))
+  --fg-secondary: light-dark(
+    color-mix(in srgb, var(--bg), var(--fg) 60%),
+    color-mix(in srgb, var(--bg), var(--fg) 56%)
   );
   --error: light-dark(hsl(4, 55%, 40%), hsl(4, 65%, 74%));
   --width: 32em;
@@ -85,7 +83,6 @@
   :root[data-theme-invert] {
     --shadow: color-mix(in srgb, var(--fg) 4%, transparent);
     --shadow-dir: -1;
-    --edge: color-mix(in srgb, var(--tint) 8%, var(--input-bg-2));
     color-scheme: light;
     --box-shadow:
       0 10px 20px 0px var(--shadow), 0 4px 6px -1px var(--shadow), 0 2px 4px -1px var(--shadow);
@@ -201,38 +198,31 @@ button {
   }
 }
 
-@property --input-bg-1 {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: transparent;
-}
-
-@property --input-bg-2 {
+@property --input-bg {
   syntax: "<color>";
   inherits: true;
   initial-value: transparent;
 }
 
 :root {
-  --input-bg-1: color-mix(in srgb, var(--bg) 62%, var(--bg-1));
-  --input-bg-2: var(--bg-1);
-}
-
-:root[data-theme-invert] {
-  --input-bg-1: color-mix(in srgb, var(--fg) 8%, var(--bg));
+  --input-bg: var(--bg-1);
 }
 
 .input {
   --input-edge: calc(var(--shadow-dir) * 0.75px);
   border: none;
-  box-shadow: 0 var(--input-edge) 0 0 var(--edge) inset;
+  box-shadow: 0 var(--input-edge) 0 0 var(--bg-2) inset;
   border-radius: var(--radius);
   corner-shape: superellipse(1.45);
   appearance: none;
   background:
-    radial-gradient(farthest-side at top center, var(--input-bg-1) -20%, var(--input-bg-2) 100%) top
-      center / max(10rem, 160%) 100% no-repeat,
-    var(--input-bg-2);
+    radial-gradient(
+        farthest-side at top center,
+        var(--input-top, var(--bg)) -20%,
+        var(--input-bg) 100%
+      )
+      top center / max(10rem, 160%) 100% no-repeat,
+    var(--input-bg);
   @media (resolution >= 2x) {
     --input-edge: calc(var(--shadow-dir) * 1px);
   }
@@ -247,8 +237,8 @@ button {
 .inputAccent,
 .inputAccentSelected[data-selected] {
   box-shadow:
-    inset 1px 0.75px 0 0 color-mix(in srgb, var(--tint) 8%, var(--bg-1)),
-    inset -1px -0.75px 1px -0.5px color-mix(in srgb, var(--tint) 16%, var(--bg-1));
+    inset 1px 0.75px 0 0 var(--bg-2),
+    inset -1px -0.75px 1px -0.5px var(--border);
 
   background-color: var(--bg-1);
   background-image:
@@ -264,25 +254,14 @@ button {
 }
 
 :root[data-theme-invert] :is(.inputAccent, .inputAccentSelected[data-selected]) {
-  /* Halfway from --fg-secondary to --fg-tertiary, then --fg-tertiary, over --bg-1 */
-  --accent-top: light-dark(
-    color-mix(in srgb, var(--fg) 50%, var(--bg-1)),
-    color-mix(in srgb, var(--fg) 44%, var(--bg-1))
-  );
-  --accent-bottom: light-dark(
-    color-mix(in srgb, var(--fg) 40%, var(--bg-1)),
-    color-mix(in srgb, var(--fg) 32%, var(--bg-1))
-  );
-  /* The left edge runs down the gradient, so it gets its own layer */
   box-shadow:
-    inset 1px 0 0 0 color-mix(in srgb, var(--tint) 8%, var(--accent-bottom)),
-    inset 1px 0.75px 0 0 color-mix(in srgb, var(--tint) 8%, var(--accent-top)),
-    inset -1px -0.75px 1px -0.5px color-mix(in srgb, var(--tint) 16%, var(--accent-bottom));
+    inset 1px 0.75px 0 0 color-mix(in srgb, var(--fg-tertiary), var(--fg) 8%),
+    inset -1px -0.75px 1px -0.5px color-mix(in srgb, var(--fg-tertiary), var(--fg) 16%);
   background-blend-mode: unset;
   background-image: radial-gradient(
     farthest-side at 50% 0%,
-    var(--accent-top),
-    var(--accent-bottom)
+    var(--fg-secondary) -100%,
+    var(--fg-tertiary) 100%
   );
   color: var(--bg);
 }

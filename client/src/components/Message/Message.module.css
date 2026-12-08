@@ -9,8 +9,7 @@
 .message {
   composes: input from global;
   --unfold: 0.3s cubic-bezier(0.7, 0, 0.175, 1);
-  --input-bg-1: var(--bg);
-  --input-bg-2: var(--bg);
+  --input-bg: var(--bg);
   padding: 2px;
   border-radius: 0;
   box-shadow: none;
@@ -21,8 +20,7 @@
   transition:
     opacity 150ms,
     translate 150ms,
-    --input-bg-1 var(--unfold),
-    --input-bg-2 var(--unfold),
+    --input-bg var(--unfold),
     box-shadow var(--unfold),
     padding var(--unfold),
     border-radius var(--unfold);
@@ -30,13 +28,12 @@
 
 .expanded,
 .stuck {
-  --input-bg-1: inherit;
-  --input-bg-2: inherit;
+  --input-bg: inherit;
   padding: var(--radius);
   border-radius: var(--radius);
-  box-shadow: 0 var(--input-edge) 0 0 var(--edge) inset;
+  box-shadow: 0 var(--input-edge) 0 0 var(--bg-2) inset;
   &.error {
-    --input-bg-2: var(--error-bg);
+    --input-bg: var(--error-bg);
   }
 }
 
