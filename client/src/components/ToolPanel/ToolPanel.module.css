@@ -165,7 +165,7 @@
   height: 3px;
   border-radius: 3px;
   overflow: hidden;
-  background-color: color-mix(in srgb, currentColor 25%, transparent);
+  background-color: color-mix(in srgb, currentColor 25%, var(--input-bg-2));
   transition:
     opacity var(--fade) ease,
     display var(--fade) allow-discrete;

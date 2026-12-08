@@ -7,7 +7,7 @@
 }
 
 .button[data-variant="primary"] {
-  --border-subtle: var(--fg);
+  --edge: var(--fg);
   --input-bg-1: color-mix(in srgb, var(--fg), var(--bg) 32%);
   --input-bg-2: color-mix(in srgb, var(--fg) 20%, var(--input-bg-1));
   color: var(--bg);
@@ -17,5 +17,5 @@
 }
 
 .button[data-variant="secondary"]:hover:not([data-disabled]) {
-  --input-bg-2: var(--border-solid);
+  --input-bg-2: var(--border);
 }

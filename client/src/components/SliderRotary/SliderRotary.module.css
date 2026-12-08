@@ -57,7 +57,7 @@
 .pip {
   cy: calc(50% - var(--ring));
   r: 0.15rem;
-  fill: var(--border-solid);
+  fill: var(--border);
   stroke: var(--bg);
   stroke-width: 0.1rem;
   stroke-linecap: round;

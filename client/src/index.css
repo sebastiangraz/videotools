@@ -46,24 +46,22 @@
     color-mix(in srgb, var(--bg), var(--fg) 6%)
   );
   --fg-secondary: light-dark(
-    color-mix(in srgb, var(--fg) 60%, transparent),
-    color-mix(in srgb, var(--fg) 56%, transparent)
+    color-mix(in srgb, var(--fg) 60%, var(--bg)),
+    color-mix(in srgb, var(--fg) 56%, var(--bg))
   );
   --fg-tertiary: light-dark(
-    color-mix(in srgb, var(--fg) 40%, transparent),
-    color-mix(in srgb, var(--fg) 32%, transparent)
+    color-mix(in srgb, var(--fg) 40%, var(--bg)),
+    color-mix(in srgb, var(--fg) 32%, var(--bg))
   );
-  --border: light-dark(
-    color-mix(in srgb, var(--fg) 16%, transparent),
-    color-mix(in srgb, var(--fg) 8%, transparent)
-  );
-  --border-solid: light-dark(
-    color-mix(in srgb, var(--fg) 16%, var(--bg)),
-    color-mix(in srgb, var(--fg) 8%, var(--bg))
-  );
-  --border-subtle: light-dark(
-    color-mix(in srgb, var(--fg) 8%, transparent),
-    color-mix(in srgb, var(--fg) 4%, transparent)
+  /* N% of --tint mixes in N% of --fg in light mode and half that in dark */
+  --tint: light-dark(var(--fg), color-mix(in srgb, var(--fg), var(--bg)));
+  --border: color-mix(in srgb, var(--tint) 16%, var(--bg));
+  --border-subtle: color-mix(in srgb, var(--tint) 8%, var(--bg-1));
+  /* Over the middle of the .input gradient */
+  --edge: color-mix(
+    in srgb,
+    var(--tint) 8%,
+    color-mix(in srgb, var(--input-bg-1), var(--input-bg-2))
   );
   --error: light-dark(hsl(4, 55%, 40%), hsl(4, 65%, 74%));
   --width: 32em;
@@ -87,6 +85,7 @@
   :root[data-theme-invert] {
     --shadow: color-mix(in srgb, var(--fg) 4%, transparent);
     --shadow-dir: -1;
+    --edge: color-mix(in srgb, var(--tint) 8%, var(--input-bg-2));
     color-scheme: light;
     --box-shadow:
       0 10px 20px 0px var(--shadow), 0 4px 6px -1px var(--shadow), 0 2px 4px -1px var(--shadow);
@@ -226,7 +225,7 @@ button {
 .input {
   --input-edge: calc(var(--shadow-dir) * 0.75px);
   border: none;
-  box-shadow: 0 var(--input-edge) 0 0 var(--border-subtle) inset;
+  box-shadow: 0 var(--input-edge) 0 0 var(--edge) inset;
   border-radius: var(--radius);
   corner-shape: superellipse(1.45);
   appearance: none;
@@ -248,13 +247,13 @@ button {
 .inputAccent,
 .inputAccentSelected[data-selected] {
   box-shadow:
-    inset 1px 0.75px 0 0 var(--border-subtle),
-    inset -1px -0.75px 1px -0.5px var(--border);
+    inset 1px 0.75px 0 0 color-mix(in srgb, var(--tint) 8%, var(--bg-1)),
+    inset -1px -0.75px 1px -0.5px color-mix(in srgb, var(--tint) 16%, var(--bg-1));
 
   background-color: var(--bg-1);
   background-image:
-    radial-gradient(farthest-side at 30% 10%, var(--bg-1) 40%, var(--border-solid) 130%),
-    radial-gradient(farthest-corner at 70% 60%, var(--bg-1) 55%, var(--border-solid) 110%);
+    radial-gradient(farthest-side at 30% 10%, var(--bg-1) 40%, var(--border) 130%),
+    radial-gradient(farthest-corner at 70% 60%, var(--bg-1) 55%, var(--border) 110%);
   background-blend-mode: lighten;
   background-position: 50% 20%;
   background-size:
@@ -265,11 +264,25 @@ button {
 }
 
 :root[data-theme-invert] :is(.inputAccent, .inputAccentSelected[data-selected]) {
+  /* Halfway from --fg-secondary to --fg-tertiary, then --fg-tertiary, over --bg-1 */
+  --accent-top: light-dark(
+    color-mix(in srgb, var(--fg) 50%, var(--bg-1)),
+    color-mix(in srgb, var(--fg) 44%, var(--bg-1))
+  );
+  --accent-bottom: light-dark(
+    color-mix(in srgb, var(--fg) 40%, var(--bg-1)),
+    color-mix(in srgb, var(--fg) 32%, var(--bg-1))
+  );
+  /* The left edge runs down the gradient, so it gets its own layer */
+  box-shadow:
+    inset 1px 0 0 0 color-mix(in srgb, var(--tint) 8%, var(--accent-bottom)),
+    inset 1px 0.75px 0 0 color-mix(in srgb, var(--tint) 8%, var(--accent-top)),
+    inset -1px -0.75px 1px -0.5px color-mix(in srgb, var(--tint) 16%, var(--accent-bottom));
   background-blend-mode: unset;
   background-image: radial-gradient(
     farthest-side at 50% 0%,
-    var(--fg-secondary) -100%,
-    var(--fg-tertiary) 100%
+    var(--accent-top),
+    var(--accent-bottom)
   );
   color: var(--bg);
 }

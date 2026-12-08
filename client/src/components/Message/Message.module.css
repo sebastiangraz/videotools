@@ -34,7 +34,7 @@
   --input-bg-2: inherit;
   padding: var(--radius);
   border-radius: var(--radius);
-  box-shadow: 0 var(--input-edge) 0 0 var(--border-subtle) inset;
+  box-shadow: 0 var(--input-edge) 0 0 var(--edge) inset;
   &.error {
     --input-bg-2: var(--error-bg);
   }

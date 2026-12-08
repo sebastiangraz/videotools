@@ -22,7 +22,6 @@
     inset: 0;
     border-radius: inherit;
     corner-shape: inherit;
-    box-shadow: inherit;
     background: var(--fill);
     opacity: 0;
     transition: opacity 150ms ease;
@@ -40,6 +39,9 @@
 
 :root[data-theme-invert] .root {
   --fill: var(--fg-secondary);
+  &::before {
+    box-shadow: 0 var(--input-edge) 0 0 color-mix(in srgb, var(--tint) 8%, var(--fill)) inset;
+  }
 }
 
 .thumb {
