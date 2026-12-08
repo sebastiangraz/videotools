@@ -237,7 +237,7 @@
   grid-template-columns: subgrid;
   align-items: center;
   justify-items: start;
-  border-top: 1px solid var(--bg-2);
+  border-top: 1px solid var(--bg-1);
   padding-top: 1em;
 
   &:first-child {

@@ -8,12 +8,16 @@
 
 .button[data-variant="primary"] {
   --bg-2: var(--fg);
-  --input-top: color-mix(in srgb, var(--fg), var(--bg) 32%);
-  --input-bg: color-mix(in srgb, var(--fg) 20%, var(--input-top));
+  --input-top: color-mix(in srgb, var(--fg) 68%, var(--bg));
+  --input-bg: color-mix(in srgb, var(--fg) 75%, var(--bg));
   color: var(--bg);
   &:hover:not([data-disabled]) {
-    --input-bg: color-mix(in srgb, var(--fg) 80%, var(--bg));
+    --input-bg: color-mix(in srgb, var(--fg) 90%, var(--bg));
   }
+}
+
+:root[data-theme-invert] .button[data-variant="primary"] {
+  --input-top: color-mix(in srgb, var(--fg) 68%, var(--bg));
 }
 
 .button[data-variant="secondary"]:hover:not([data-disabled]) {
