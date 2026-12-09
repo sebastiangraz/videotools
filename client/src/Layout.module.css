@@ -51,12 +51,12 @@
   height: 1.25rem;
   mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'><path d='M33 24H18l11 4.583-12 5-12-5L16 24H1V0l16 24L33 0z'/></svg>")
     center / contain no-repeat;
-  background: var(--border);
-  transition: --input-bg 0.25s ease;
+  background: linear-gradient(var(--border-solid) 0 0), var(--bg-1);
+  transition: --input-bg-2 0.25s ease;
 
-  --input-bg: var(--border);
+  --input-bg-2: var(--border-solid);
   &:hover {
-    --input-bg: color-mix(in srgb, var(--fg) 10%, var(--bg));
+    --input-bg-2: color-mix(in srgb, var(--fg) 10%, var(--bg));
   }
 }
 
@@ -237,7 +237,7 @@
   grid-template-columns: subgrid;
   align-items: center;
   justify-items: start;
-  border-top: 1px solid var(--bg-1);
+  border-top: 1px solid var(--border-subtle);
   padding-top: 1em;
 
   &:first-child {

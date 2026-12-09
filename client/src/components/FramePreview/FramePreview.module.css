@@ -8,7 +8,7 @@
   overflow: hidden;
   box-shadow:
     var(--box-shadow),
-    0 var(--input-edge) 0 0 var(--bg-2) inset;
+    0 var(--input-edge) 0 0 var(--border-subtle) inset;
   background-color: var(--bg-1);
 }
 

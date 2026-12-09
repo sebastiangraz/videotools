@@ -27,7 +27,7 @@
 }
 
 .uploadActive {
-  background-color: var(--bg-2);
+  background-color: var(--border-subtle);
   outline: 1px solid var(--border);
 }
 
@@ -56,7 +56,7 @@
   justify-content: center;
 }
 .uploadThumbContainer {
-  background-color: var(--bg-2);
+  background-color: var(--border-subtle);
   position: relative;
   display: grid;
   border-radius: 4px;

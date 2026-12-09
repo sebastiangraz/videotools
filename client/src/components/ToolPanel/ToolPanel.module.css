@@ -10,7 +10,7 @@
 }
 
 /* .container + .container {
-  border-top: 1px solid var(--bg-2);
+  border-top: 1px solid var(--border-subtle);
 } */
 
 /* Animate contents on nav change. */
@@ -90,7 +90,7 @@
   height: 3rem;
   transition:
     height var(--fade) ease,
-    --input-bg var(--fade) ease;
+    --input-bg-2 var(--fade) ease;
   &:has(> .progress:not([hidden])) {
     height: auto;
   }
@@ -165,7 +165,7 @@
   height: 3px;
   border-radius: 3px;
   overflow: hidden;
-  background-color: color-mix(in srgb, currentColor 25%, var(--input-bg));
+  background-color: color-mix(in srgb, currentColor 25%, transparent);
   transition:
     opacity var(--fade) ease,
     display var(--fade) allow-discrete;
@@ -215,7 +215,7 @@
   border-radius: var(--radius);
   corner-shape: superellipse(1.45);
   clip-path: var(--outline);
-  background: var(--bg-2);
+  background: linear-gradient(var(--border-subtle) 0 0), var(--bg-1);
 }
 
 .commandFill {

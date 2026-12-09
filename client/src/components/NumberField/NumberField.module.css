@@ -32,7 +32,7 @@
   flex-direction: column;
   align-self: stretch;
   padding: 6px 0 4px 0;
-  /* border-left: 1px solid var(--bg-2); */
+  /* border-left: 1px solid var(--border-subtle); */
 }
 
 .button {
