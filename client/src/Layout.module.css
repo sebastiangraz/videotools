@@ -7,26 +7,23 @@
     ". main ." 1fr
     / 1fr min(92%, var(--width)) 1fr;
   /* Crosses where the frame's lines meet: each line curves into the other with
-     radius --fillet, which sizes and places the rest. */
+     radius --fillet, which sizes and places the rest. Being boxes, they snap to
+     pixels the way the lines' borders do. */
+  &::before,
   &::after {
-    --fillet: 3px;
-    --cross:
-      hline by 1px, arc by var(--fillet) var(--fillet) of var(--fillet), vline by 1px,
-      arc by calc(-1 * var(--fillet)) var(--fillet) of var(--fillet), hline by -1px,
-      arc by calc(-1 * var(--fillet)) calc(-1 * var(--fillet)) of var(--fillet), vline by -1px,
-      arc by var(--fillet) calc(-1 * var(--fillet)) of var(--fillet), close;
+    --fillet: 20px;
     content: "";
     grid-area: tabs;
-    align-self: start;
-    height: calc(2 * var(--fillet) + 1px);
-    margin: calc(-1 * var(--fillet)) calc(-1 * var(--fillet)) 0;
-    clip-path: shape(
-      from var(--fillet) 0,
-      var(--cross),
-      move to calc(100% - var(--fillet) - 1px) 0,
-      var(--cross)
-    );
+    width: calc(2 * var(--fillet) + 1px);
+
+    aspect-ratio: 1;
+    margin: calc(-1 * var(--fillet));
+    border-radius: var(--fillet);
+    corner-shape: superellipse(-1.9);
     background: var(--border-solid);
+  }
+  &::after {
+    justify-self: end;
   }
 }
 
