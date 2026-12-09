@@ -103,7 +103,12 @@
     border-radius: 999em;
     background-color: var(--fg-tertiary);
     box-shadow:
-      calc(1px * sin(var(--angle))) calc(1px * cos(var(--angle))) 0 0 #fff2 inset,
+      calc(1px * sin(var(--angle))) calc(1px * cos(var(--angle))) 0 0
+        light-dark(
+          color-mix(in srgb, var(--fg-tertiary), #fff 12%),
+          color-mix(in srgb, var(--fg-tertiary), var(--fg) 12%)
+        )
+        inset,
       calc(1px * sin(var(--angle))) calc(1px * cos(var(--angle))) 0.5px -0.5px #0001,
       calc(3px * sin(var(--angle))) calc(3px * cos(var(--angle))) 2px -0.5px #0001;
     transform-origin: 1.5px calc(100% - 1.5px);

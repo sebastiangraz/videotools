@@ -27,6 +27,12 @@
   font-display: swap;
 }
 
+@property --elevation {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
 :root {
   color-scheme: light dark;
   interpolate-size: allow-keywords;
@@ -38,13 +44,25 @@
   --font-md: 10px;
   --quantize: calc-size(auto, round(up, size, 1px));
 
-  --bg: light-dark(hsl(156, 20%, 94%), hsl(150, 10%, 5.75%));
+  --bg-root: light-dark(hsl(156, 20%, 94%), hsl(150, 10%, 5.75%));
   --fg: light-dark(hsl(152, 74%, 5%), hsl(150, 40%, 87%));
 
-  --bg-05: light-dark(
-    color-mix(in srgb, var(--bg), var(--fg) 4%),
-    color-mix(in srgb, var(--bg), var(--fg) 2%)
-  ); /* TODO: Rename to --bg-1 */
+  --error: light-dark(hsl(4, 55%, 40%), hsl(4, 65%, 74%));
+  --width: 32em;
+
+  --shadow: color-mix(in srgb, #000 30%, transparent);
+  --shadow-dir: 1;
+  --box-shadow:
+    0 10px 20px 0px var(--shadow), 0 4px 6px -1px var(--shadow), 0 2px 4px -1px var(--shadow);
+
+  --radius: 1rem;
+}
+
+/* Re-derive all surface and foreground tokens on every element so setting
+   --elevation: 1 or 2 on any element (or its ancestor) automatically shifts
+   --bg and all mix-derived tokens for that subtree. */
+:where(*, *::before, *::after) {
+  --bg: color-mix(in srgb, var(--bg-root), var(--fg) calc(var(--elevation) * 4%));
 
   --bg-1: light-dark(
     color-mix(in srgb, var(--bg), var(--fg) 4%),
@@ -54,7 +72,6 @@
     color-mix(in srgb, var(--bg), var(--fg) 10%),
     color-mix(in srgb, var(--bg), var(--fg) 8%)
   );
-
   --border: light-dark(
     color-mix(in srgb, var(--bg), var(--fg) 16%),
     color-mix(in srgb, var(--bg), var(--fg) 8%)
@@ -67,15 +84,6 @@
     color-mix(in srgb, var(--bg), var(--fg) 60%),
     color-mix(in srgb, var(--bg), var(--fg) 56%)
   );
-  --error: light-dark(hsl(4, 55%, 40%), hsl(4, 65%, 74%));
-  --width: 32em;
-
-  --shadow: color-mix(in srgb, #000 30%, transparent);
-  --shadow-dir: 1;
-  --box-shadow:
-    0 10px 20px 0px var(--shadow), 0 4px 6px -1px var(--shadow), 0 2px 4px -1px var(--shadow);
-
-  --radius: 1rem;
 }
 
 /* Inverts the theme relative to the system preference */
@@ -119,7 +127,7 @@ body {
 
 ::selection {
   background-color: var(--fg-tertiary);
-  color: var(--bg);
+  color: var(--bg-root);
 }
 
 * {
@@ -210,13 +218,13 @@ button {
   initial-value: transparent;
 }
 
-:root {
+:where(.input) {
   --input-bg: var(--bg-1);
 }
 
 .input {
   --input-edge: calc(var(--shadow-dir) * 0.75px);
-  --input-top: var(--bg-05);
+  --input-top: var(--bg-1);
   border: none;
   box-shadow: 0 var(--input-edge) 0 0 var(--bg-2) inset;
   border-radius: var(--radius);
@@ -225,7 +233,7 @@ button {
   background:
     radial-gradient(
         farthest-side at top center,
-        var(--input-top, var(--bg-05)) -20%,
+        var(--input-top, var(--bg-1)) -20%,
         var(--input-bg) 100%
       )
       top center / max(10rem, 160%) 100% no-repeat,
@@ -238,10 +246,6 @@ button {
     opacity: 0.4;
     cursor: auto;
   }
-}
-
-:root[data-theme-invert] .input {
-  --input-top: var(--bg-2);
 }
 
 /* composes can't be state-scoped, so the selected-state gating lives here */
@@ -274,7 +278,7 @@ button {
     var(--fg-secondary) -100%,
     var(--fg-tertiary) 100%
   );
-  color: var(--bg);
+  color: var(--bg-root);
 }
 
 /* Captured elements and the overlay swallow clicks during a view transition, so the root opts out and the overlay passes clicks through. */

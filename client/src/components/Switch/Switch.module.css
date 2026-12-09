@@ -54,6 +54,6 @@
 
   &[data-checked] {
     translate: calc(var(--track-w) - 2 * var(--pad) - 100%);
-    background-color: var(--bg);
+    background-color: var(--bg-root);
   }
 }

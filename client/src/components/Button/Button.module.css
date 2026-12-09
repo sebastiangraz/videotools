@@ -10,14 +10,10 @@
   --bg-2: var(--fg);
   --input-top: color-mix(in srgb, var(--fg) 68%, var(--bg));
   --input-bg: color-mix(in srgb, var(--fg) 75%, var(--bg));
-  color: var(--bg);
+  color: var(--bg-root);
   &:hover:not([data-disabled]) {
     --input-bg: color-mix(in srgb, var(--fg) 90%, var(--bg));
   }
-}
-
-:root[data-theme-invert] .button[data-variant="primary"] {
-  --input-top: color-mix(in srgb, var(--fg) 68%, var(--bg));
 }
 
 .button[data-variant="secondary"]:hover:not([data-disabled]) {

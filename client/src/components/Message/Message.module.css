@@ -1,13 +1,8 @@
-/* Size and place are the PreviewCard's; the background covers the title
-   underneath. The transitions repeat the PreviewCard's to add the unfold. */
-:root {
-  --error-bg: color-mix(in srgb, var(--error) 5%, var(--bg));
-}
-
 /* An input flattened onto the page until it unfolds or sticks, so its
    colours and edge ease in and out. */
 .message {
   composes: input from global;
+  --error-bg: color-mix(in srgb, var(--error) 5%, var(--bg));
   --unfold: 0.3s cubic-bezier(0.7, 0, 0.175, 1);
   --input-bg: var(--bg);
   --input-top: var(--bg);
@@ -29,8 +24,8 @@
 
 .expanded,
 .stuck {
-  --input-bg: inherit;
-  --input-top: inherit;
+  --input-bg: var(--bg-1);
+  --input-top: initial;
   padding: var(--radius);
   border-radius: var(--radius);
   box-shadow: 0 var(--input-edge) 0 0 var(--bg-2) inset;

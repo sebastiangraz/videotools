@@ -62,11 +62,12 @@
 }
 
 :root[data-theme-invert] .item[data-pressed] {
-  color: var(--bg);
+  color: var(--bg-root);
 }
 
 .active {
   composes: inputAccent from global;
+  --elevation: 1;
   position: absolute;
   grid-area: 1 / 1 / 2 / 2;
   inset: 0;

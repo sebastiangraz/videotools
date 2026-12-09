@@ -30,6 +30,7 @@
 
 .popup {
   composes: input from global;
+  --elevation: 1;
   box-sizing: border-box;
   min-width: var(--anchor-width);
   border-radius: calc(var(--radius) + 0.5em + 1px);
@@ -53,6 +54,9 @@
   display: flex;
   align-items: center;
   padding: 0 1em;
+  &[data-selected] {
+    --elevation: 2;
+  }
   min-height: calc(2.5rem);
   border-radius: var(--radius);
   corner-shape: superellipse(1.45);

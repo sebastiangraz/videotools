@@ -52,12 +52,6 @@
   mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'><path d='M33 24H18l11 4.583-12 5-12-5L16 24H1V0l16 24L33 0z'/></svg>")
     center / contain no-repeat;
   background: var(--border);
-  transition: --input-bg 0.25s ease;
-
-  --input-bg: var(--border);
-  &:hover {
-    --input-bg: color-mix(in srgb, var(--fg) 10%, var(--bg));
-  }
 }
 
 .logoFill {
@@ -67,6 +61,12 @@
   border-radius: 0;
   box-shadow: none;
   translate: 0 var(--input-edge);
+  --input-bg: var(--border);
+  transition: --input-bg 0.25s ease;
+}
+
+.logo:hover .logoFill {
+  --input-bg: color-mix(in srgb, var(--fg) 10%, var(--bg));
 }
 
 .title {
