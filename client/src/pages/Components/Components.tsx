@@ -43,6 +43,7 @@ export const Components = () => {
   const [message, setMessage] = useState(false);
   const [error, setError] = useState(false);
   const [long, setLong] = useState(false);
+  const [longError, setLongError] = useState(false);
   const [option, setOption] = useState("one");
   const [toggle, setToggle] = useState("on");
   const [toggleGrid, setToggleGrid] = useState("one");
@@ -85,10 +86,47 @@ export const Components = () => {
             Long
           </label>
         </div>
+        <div className={form.switchRow}>
+          <Switch
+            id="longError"
+            checked={longError}
+            onCheckedChange={setLongError}
+            disabled={disabled}
+          />
+          <label htmlFor="longError" className={form.label}>
+            Long Error
+          </label>
+        </div>
       </div>
       {message && <Message excerpt="A message over the title" />}
       {error && <Message kind="error" excerpt="An error over the title" />}
       {long && (
+        <Message
+          excerpt={
+            <>
+              A message with{" "}
+              <Link to="/$tool" params={{ tool: "convert" }}>
+                a link
+              </Link>
+            </>
+          }
+          body={
+            <>
+              Click the message to read the rest. It unfolds over the page, wider and taller than
+              the title has room for, and folds back with another click, a click outside or Escape.
+              Links work here too, like{" "}
+              <Link to="/$tool" params={{ tool: "loop" }}>
+                this one to loop
+              </Link>
+              . A body can run to as many lines as it needs.
+              <br />
+              <br />
+              Continued here on another line.
+            </>
+          }
+        />
+      )}
+      {longError && (
         <Message
           kind="error"
           excerpt={

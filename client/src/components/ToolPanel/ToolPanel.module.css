@@ -254,7 +254,7 @@
 
   &,
   code {
-    color: var(--fg-secondary);
+    color: var(--fg-secondary-solid);
     font-family: inherit;
   }
 }

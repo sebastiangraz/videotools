@@ -97,7 +97,7 @@
 .uploadLabel {
   display: flex;
   align-items: center;
-  color: var(--fg-secondary);
+  color: var(--fg-secondary-solid);
   b {
     color: var(--fg);
     font-weight: inherit;

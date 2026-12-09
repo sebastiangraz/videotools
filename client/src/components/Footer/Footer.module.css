@@ -17,7 +17,7 @@
 .logoLink {
   padding: 2px;
   font-variation-settings: "wght" 68;
-  color: var(--fg-tertiary);
+  color: var(--fg-tertiary-solid);
   font-family: var(--font-logo);
   font-size: 44px;
   text-box: trim-both cap alphabetic;
@@ -29,7 +29,7 @@
     font-variation-settings 320ms ease,
     color 200ms ease;
   &:hover {
-    color: var(--fg-secondary);
+    color: var(--fg-secondary-solid);
     font-variation-settings: "wght" 84;
   }
   &:focus-visible {

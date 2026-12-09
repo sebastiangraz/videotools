@@ -42,7 +42,7 @@
   gap: 2rem 1em;
   align-items: end;
   padding: 1.5em 1em 1.25em 1em;
-  color: var(--fg-secondary);
+  color: var(--fg-secondary-solid);
 }
 
 .logo {
@@ -175,7 +175,7 @@
   padding: 0 1rem;
   border: 0;
   background: none;
-  color: var(--fg-secondary);
+  color: var(--fg-secondary-solid);
   border-radius: var(--radius);
   cursor: pointer;
   transition: color 0.2s ease;

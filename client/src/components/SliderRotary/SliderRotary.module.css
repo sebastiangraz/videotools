@@ -16,7 +16,7 @@
   min-height: var(--quantize);
   font-feature-settings: "tnum" on;
   letter-spacing: 0.05em;
-  color: var(--fg-secondary);
+  color: var(--fg-secondary-solid);
   &::after {
     content: "";
     flex: 1;
@@ -85,7 +85,7 @@
     transition: fill 0.1s ease-in-out;
   }
   .slider:not([data-disabled]) &:hover + .pip {
-    fill: var(--fg-secondary);
+    fill: var(--fg-secondary-solid);
   }
 }
 
@@ -124,7 +124,7 @@
   }
 
   &:has(.hitArea:hover)::after {
-    background-color: var(--fg-secondary);
+    background-color: var(--fg-secondary-solid);
   }
 
   &:has(:focus-visible) {

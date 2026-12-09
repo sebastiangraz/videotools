@@ -39,7 +39,7 @@
 }
 
 :root[data-theme-invert] .root {
-  --fill: var(--fg-secondary);
+  --fill: var(--fg-secondary-solid);
 }
 
 .thumb {
@@ -48,7 +48,7 @@
   aspect-ratio: 3 / 2;
   border-radius: calc(var(--radius) - var(--pad));
   corner-shape: superellipse(1.45);
-  background-color: var(--fg-secondary);
+  background-color: var(--fg-secondary-solid);
   transition:
     translate 150ms ease,
     background-color 150ms ease;

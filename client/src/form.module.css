@@ -30,6 +30,6 @@
   min-height: var(--quantize);
   font-feature-settings: "tnum" on;
   letter-spacing: 0.05em;
-  color: var(--fg-secondary);
+  color: var(--fg-secondary-solid);
   cursor: pointer;
 }
