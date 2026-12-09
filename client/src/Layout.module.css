@@ -6,20 +6,20 @@
     ". tabs ." auto
     ". main ." 1fr
     / 1fr min(92%, var(--width)) 1fr;
-  /* Crosses where the frame's lines meet: each line curves into the other with
-     radius --fillet, which sizes and places the rest. Being boxes, they snap to
-     pixels the way the lines' borders do. */
+
+  /* decorative crosses */
   &::before,
   &::after {
-    --fillet: 20px;
+    --fillet: 6px;
     content: "";
     grid-area: tabs;
-    width: calc(2 * var(--fillet) + 1px);
-
+    width: calc(2 * var(--fillet));
+    border: solid transparent;
+    border-width: 1px 0 0 1px;
     aspect-ratio: 1;
     margin: calc(-1 * var(--fillet));
     border-radius: var(--fillet);
-    corner-shape: superellipse(-1.9);
+    corner-shape: superellipse(-2);
     background: var(--border-solid);
   }
   &::after {
