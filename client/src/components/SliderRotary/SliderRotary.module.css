@@ -51,7 +51,7 @@
 }
 
 .arcCentered {
-  stroke: var(--fg-tertiary);
+  stroke: var(--fg-tertiary-solid);
 }
 
 .pip {

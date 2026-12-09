@@ -45,7 +45,7 @@
   border: none;
   background-color: transparent;
   cursor: pointer;
-  color: var(--fg-tertiary);
+  color: var(--fg-tertiary-solid);
   line-height: 1;
   &:hover {
     color: var(--fg);

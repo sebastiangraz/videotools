@@ -117,6 +117,6 @@
 }
 
 .uploadMeta {
-  color: var(--fg-tertiary);
+  color: var(--fg-tertiary-solid);
   text-align: center;
 }

@@ -57,7 +57,7 @@ export const Speed = () => {
           label={
             <>
               Speed {describeSpeed(speed)}
-              <span style={{ color: "var(--fg-tertiary)", marginLeft: "0.5em" }}>
+              <span style={{ color: "var(--fg-tertiary-solid)", marginLeft: "0.5em" }}>
                 {source.duration > 0 && ` ${(source.duration / speedMultiplier).toFixed(1)}s`}
               </span>
             </>

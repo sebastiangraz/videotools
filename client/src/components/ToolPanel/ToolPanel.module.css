@@ -236,7 +236,7 @@
   margin-bottom: 1.4em;
   line-height: 1;
   .commandFill & {
-    color: var(--fg-tertiary);
+    color: var(--fg-tertiary-solid);
     font-family: var(--font-sans);
   }
 }

@@ -130,7 +130,7 @@
   width: 0;
   margin-inline-start: 0;
   opacity: 0;
-  color: var(--fg-tertiary);
+  color: var(--fg-tertiary-solid);
   transition:
     width 0.3s cubic-bezier(0.7, 0, 0.175, 1),
     margin-inline-start 0.3s cubic-bezier(0.7, 0, 0.175, 1),

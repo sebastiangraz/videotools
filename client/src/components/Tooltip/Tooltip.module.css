@@ -9,7 +9,7 @@
   font-size: var(--font-sm);
   letter-spacing: 0.05em;
   text-wrap: balance;
-  color: var(--fg-tertiary);
+  color: var(--fg-tertiary-solid);
   outline: none;
   transition:
     opacity 150ms,
