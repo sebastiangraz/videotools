@@ -36,7 +36,7 @@
   background: none;
   font: inherit;
   font-size: var(--font-md);
-  color: var(--fg-tertiary-solid);
+  color: var(--fg-secondary-solid);
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
