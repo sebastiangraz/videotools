@@ -65,7 +65,8 @@ export async function runEngine(
         else reject(data.code ? new InputError(data.error, data.code) : new Error(data.error));
       };
       worker.onerror = (event) => reject(new Error(event.message));
-      worker.postMessage({ ...request, programs }, Object.values(programs));
+      const debug = document.body.hasAttribute("data-debug");
+      worker.postMessage({ ...request, programs, debug }, Object.values(programs));
     });
   } finally {
     // A stopped job's runs end first (exec.ts), then its worker.

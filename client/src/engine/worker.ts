@@ -22,7 +22,7 @@ export type EngineRequest =
       };
     };
 
-type EngineJob = EngineRequest & { programs: Record<string, ArrayBuffer> };
+type EngineJob = EngineRequest & { programs: Record<string, ArrayBuffer>; debug: boolean };
 
 // A tool's one result, or a preview per frame. An InputError keeps its code;
 // any other error is its name and text (ffmpeg's whole log, say).
@@ -83,6 +83,8 @@ self.onmessage = async ({ data }: MessageEvent<EngineJob | "stop">) => {
     postMessage("stopped");
     return;
   }
+  // Each command and run (core, exec.ts) is logged in debug mode alone.
+  if (!data.debug) console.log = () => {};
   try {
     postMessage({ files: await run(data) } satisfies EngineResult);
   } catch (err) {
