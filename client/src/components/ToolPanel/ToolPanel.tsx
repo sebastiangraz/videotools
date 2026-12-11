@@ -63,6 +63,11 @@ export const ToolPanel = ({
     else if (e.detail < 2) run.cancel();
   };
 
+  // Labels stay stacked once shown, so a change fades like Cancel does and
+  // the button keeps its width.
+  const [labels, setLabels] = useState([tool.actionLabel]);
+  if (!labels.includes(tool.actionLabel)) setLabels([...labels, tool.actionLabel]);
+
   // Clicking while blocked shakes the button. Base UI swallows a disabled
   // button's clicks, so this listens in the capture phase.
   const [shaking, setShaking] = useState(false);
@@ -97,7 +102,15 @@ export const ToolPanel = ({
               />
             }
           >
-            <span className={styles.label}>{busy ? "Processing" : tool.actionLabel}</span>
+            {labels.map((label) => (
+              <span
+                key={label}
+                className={styles.label}
+                aria-hidden={label !== tool.actionLabel || undefined}
+              >
+                {busy && label === tool.actionLabel ? "Processing" : label}
+              </span>
+            ))}
             {busy && (
               <span className={styles.cancel} data-armed={cancelArmed || undefined}>
                 Cancel
