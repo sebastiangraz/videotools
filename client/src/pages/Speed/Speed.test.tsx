@@ -16,7 +16,7 @@ describe("Speed", () => {
     fireEvent.change(screen.getByRole("slider", { hidden: true }), {
       target: { value: "1" },
     });
-    await user.click(screen.getByRole("button", { name: /change speed/i }));
+    await user.click(screen.getByRole("button", { name: /speed up/i }));
 
     expect(await engineRun()).toMatchObject({
       tool: "speed",
