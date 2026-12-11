@@ -123,7 +123,7 @@ export async function encodeLoss({ ff, assets, outDir, say, progress }) {
   const rows = [];
   const write = () => {
     const took = formatClock((Date.now() - started) / 1000);
-    fs.writeFileSync(report, [header, ...rows.flat(), "", `Ran ${date}, took ${took}`].join("\n"));
+    fs.writeFileSync(report, [`Ran ${date}, took ${took}`, "", header, ...rows.flat()].join("\n"));
   };
   try {
     await pool(runs, CONCURRENCY, async ({ name, steps, source }, i) => {
