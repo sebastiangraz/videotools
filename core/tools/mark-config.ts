@@ -96,7 +96,7 @@ export const MARK = {
 
   // Deboss depth fraction of the width and height minimum: how far in from
   // the edges its shadow and highlight reach.
-  debossDepthRatio: 0.003,
+  debossDepthRatio: 0.002,
   // Deboss floor brightness multiplier.
   debossShade: 0.85,
   // Deboss inner shadow opacity, under the edges nearest the light.
