@@ -16,6 +16,13 @@
   outline-offset: 2px;
   transition: outline 150ms ease;
 
+  &[data-size="micro"] {
+    --track-w: 1.25rem;
+    --track-h: 0.625rem;
+    --pad: 0.125rem;
+    box-shadow: 0 var(--input-edge) 0 0 var(--border) inset;
+  }
+
   &::before {
     content: "";
     position: absolute;

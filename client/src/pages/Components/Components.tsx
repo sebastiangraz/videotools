@@ -44,6 +44,7 @@ export const Components = () => {
   const [error, setError] = useState(false);
   const [long, setLong] = useState(false);
   const [longError, setLongError] = useState(false);
+  const [micro, setMicro] = useState(false);
   const [option, setOption] = useState("one");
   const [toggle, setToggle] = useState("on");
   const [toggleGrid, setToggleGrid] = useState("one");
@@ -95,6 +96,18 @@ export const Components = () => {
           />
           <label htmlFor="longError" className={form.label}>
             Long Error
+          </label>
+        </div>
+        <div className={form.switchRow}>
+          <Switch
+            id="micro"
+            checked={micro}
+            onCheckedChange={setMicro}
+            disabled={disabled}
+            size="micro"
+          />
+          <label htmlFor="micro" className={form.label}>
+            Micro
           </label>
         </div>
       </div>
