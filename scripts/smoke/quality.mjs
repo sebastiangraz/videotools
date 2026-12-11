@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { ENCODERS } from "../../core/encode/index.ts";
 import { shownDuration } from "../../core/ffmpeg.ts";
-import { formatBytes } from "../../client/src/helpers.ts";
+import { formatBytes, formatClock } from "../../client/src/helpers.ts";
 import { graphArgs } from "../../core/encode/render.ts";
 import { FORMATS, SEQUENCE_FORMATS } from "../../core/formats.ts";
 import { runTool } from "../../core/tools/index.ts";
@@ -81,6 +81,7 @@ const CASES = {
 };
 
 export async function encodeLoss({ ff, assets, outDir, say, progress }) {
+  const started = new Date();
   const { images, videos, vectors } = assets;
   const stills = images(SEQUENCE_IMAGES);
   const encoders = { ...ENCODERS };
@@ -115,9 +116,17 @@ export async function encodeLoss({ ff, assets, outDir, say, progress }) {
     "problems",
   ]);
   say(header);
-  let rows;
+  const report = path.join(outDir, "quality.txt");
+  const date = started.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
+  // By run, in run order. Each finished run rewrites the report, so one
+  // stopped early still has the runs it finished.
+  const rows = [];
+  const write = () => {
+    const took = formatClock((Date.now() - started) / 1000);
+    fs.writeFileSync(report, [header, ...rows.flat(), "", `Ran ${date}, took ${took}`].join("\n"));
+  };
   try {
-    rows = await pool(runs, CONCURRENCY, async ({ name, steps, source }) => {
+    await pool(runs, CONCURRENCY, async ({ name, steps, source }, i) => {
       const clip = path.parse(source).name;
       let input = source;
       const scores = [];
@@ -203,7 +212,7 @@ export async function encodeLoss({ ff, assets, outDir, say, progress }) {
         tick();
       }
       if (steps.length > 1) scores.push([`${name} src`, await score(ff, input, source)]);
-      return scores.map(([label, { ssim, psnr, vmaf }, size = "", cap = "", problems = []]) => {
+      rows[i] = scores.map(([label, { ssim, psnr, vmaf }, size = "", cap = "", problems = []]) => {
         const failed =
           problems.length > 0 ||
           ssim.min < MIN_SSIM ||
@@ -225,15 +234,13 @@ export async function encodeLoss({ ff, assets, outDir, say, progress }) {
         say(row);
         return row;
       });
+      write();
     });
   } finally {
     Object.assign(ENCODERS, encoders);
     Object.assign(LOOP_LIMITS, limits);
   }
-  rows = rows.flat();
-  const report = path.join(outDir, "quality.txt");
-  fs.writeFileSync(report, [header, ...rows].join("\n"));
-  const failures = rows.filter((row) => row.startsWith("FAIL")).length;
+  const failures = rows.flat().filter((row) => row.startsWith("FAIL")).length;
   if (failures) throw new Error(`${failures} failed, see ${report}`);
   return report;
 }

@@ -143,22 +143,30 @@
   transition-delay: var(--fade);
 }
 
+/* The first label is there on load; later ones mount as they show. */
+.label + .label {
+  @starting-style {
+    visibility: hidden;
+    opacity: 0;
+  }
+}
+
 .cancel {
   visibility: hidden;
   opacity: 0;
 }
 
-.submit:is(:hover, :focus-visible) {
-  & > .label:has(+ .cancel[data-armed]) {
-    visibility: hidden;
-    opacity: 0;
-    transition-delay: 0ms;
-  }
-  & > .cancel[data-armed] {
-    visibility: visible;
-    opacity: 1;
-    transition-delay: var(--fade);
-  }
+.label[aria-hidden],
+.submit:is(:hover, :focus-visible) > .label:has(~ .cancel[data-armed]) {
+  visibility: hidden;
+  opacity: 0;
+  transition-delay: 0ms;
+}
+
+.submit:is(:hover, :focus-visible) > .cancel[data-armed] {
+  visibility: visible;
+  opacity: 1;
+  transition-delay: var(--fade);
 }
 
 .progress {
@@ -236,7 +244,7 @@
   margin-bottom: 1.4em;
   line-height: 1;
   .commandFill & {
-    color: var(--fg-tertiary);
+    color: var(--fg-tertiary-solid);
     font-family: var(--font-sans);
   }
 }
@@ -254,7 +262,7 @@
 
   &,
   code {
-    color: var(--fg-secondary);
+    color: var(--fg-secondary-solid);
     font-family: inherit;
   }
 }

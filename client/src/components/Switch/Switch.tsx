@@ -9,11 +9,13 @@ export const Switch = ({
   checked,
   onCheckedChange,
   disabled,
+  size = "default",
 }: {
   id: string;
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
   disabled: boolean;
+  size?: "default" | "micro";
 }) => (
   <BaseSwitch.Root
     id={id}
@@ -21,6 +23,7 @@ export const Switch = ({
     onCheckedChange={onCheckedChange}
     disabled={disabled}
     className={styles.root}
+    data-size={size}
   >
     <BaseSwitch.Thumb className={styles.thumb} />
   </BaseSwitch.Root>

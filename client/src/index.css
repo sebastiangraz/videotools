@@ -57,13 +57,26 @@
     color-mix(in srgb, var(--fg) 16%, transparent),
     color-mix(in srgb, var(--fg) 8%, transparent)
   );
+  --border-subtle: light-dark(
+    color-mix(in srgb, var(--fg) 8%, transparent),
+    color-mix(in srgb, var(--fg) 4%, transparent)
+  );
+
+  --fg-secondary-solid: light-dark(
+    color-mix(in srgb, var(--fg) 60%, var(--bg)),
+    color-mix(in srgb, var(--fg) 56%, var(--bg))
+  );
+  --fg-tertiary-solid: light-dark(
+    color-mix(in srgb, var(--fg) 40%, var(--bg)),
+    color-mix(in srgb, var(--fg) 32%, var(--bg))
+  );
   --border-solid: light-dark(
     color-mix(in srgb, var(--fg) 16%, var(--bg)),
     color-mix(in srgb, var(--fg) 8%, var(--bg))
   );
-  --border-subtle: light-dark(
-    color-mix(in srgb, var(--fg) 8%, transparent),
-    color-mix(in srgb, var(--fg) 4%, transparent)
+  --border-subtle-solid: light-dark(
+    color-mix(in srgb, var(--fg) 8%, var(--bg)),
+    color-mix(in srgb, var(--fg) 4%, var(--bg))
   );
   --error: light-dark(hsl(4, 55%, 40%), hsl(4, 65%, 74%));
   --width: 32em;

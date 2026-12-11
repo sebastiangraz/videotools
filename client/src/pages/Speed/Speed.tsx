@@ -23,6 +23,7 @@ export const Speed = () => {
   const source = useVideoSource();
   const formatBlocker = useFormatBlocker(source.file, {}, source.nonSquare);
   const [speed, setSpeed] = useState<number>(0);
+  const [turned, setTurned] = useState(false);
 
   // Signed speed ratio → playback multiplier: ±1 → 2× faster/slower,
   // ±3 → 4×. Mirrored in core/tools/speed.ts.
@@ -43,7 +44,10 @@ export const Speed = () => {
 
   return (
     <ToolPanel
-      tool={TOOL}
+      tool={{
+        ...TOOL,
+        actionLabel: !turned ? TOOL.actionLabel : speed < 0 ? "Slow down" : "Speed up",
+      }}
       inputs={
         <Upload {...TOOL.input} files={toList(source.file)} onFiles={pick} meta={source.meta} />
       }
@@ -57,13 +61,16 @@ export const Speed = () => {
           label={
             <>
               Speed {describeSpeed(speed)}
-              <span style={{ color: "var(--fg-tertiary)", marginLeft: "0.5em" }}>
+              <span style={{ color: "var(--fg-tertiary-solid)", marginLeft: "0.5em" }}>
                 {source.duration > 0 && ` ${(source.duration / speedMultiplier).toFixed(1)}s`}
               </span>
             </>
           }
           value={speed}
-          onValueChange={setSpeed}
+          onValueChange={(value) => {
+            setSpeed(value);
+            setTurned(true);
+          }}
           min={RANGES.speed[0]}
           max={RANGES.speed[1]}
           step={0.1}

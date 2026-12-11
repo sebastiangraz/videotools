@@ -8,7 +8,7 @@
   text-align: left;
   cursor: pointer;
   &:hover .caret {
-    color: var(--fg-secondary);
+    color: var(--fg-secondary-solid);
   }
 }
 
@@ -19,7 +19,7 @@
   translate: 0 -50%;
   width: 0.7em;
   height: auto;
-  color: var(--fg-tertiary);
+  color: var(--fg-tertiary-solid);
   pointer-events: none;
 }
 
@@ -57,7 +57,7 @@
   border-radius: var(--radius);
   corner-shape: superellipse(1.45);
   cursor: default;
-  color: var(--fg-secondary);
+  color: var(--fg-secondary-solid);
   outline: 1px solid transparent;
   user-select: none;
   /* selection only changes on close: hold the pill until the popup has faded out */

@@ -14,7 +14,7 @@
   padding: 2px;
   border-radius: 0;
   box-shadow: none;
-  color: var(--fg-secondary);
+  color: var(--fg-secondary-solid);
   letter-spacing: 0.05em;
   text-wrap: balance;
   font-size: var(--font-md);
@@ -81,7 +81,7 @@
   composes: eased from global;
   --ease-end: 2lh;
   width: var(--body-width);
-  color: var(--fg-secondary);
+  color: var(--fg-secondary-solid);
   height: 1lh;
   margin-top: 4px;
   margin-inline-end: calc(-1 * var(--body-width));

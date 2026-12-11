@@ -36,7 +36,7 @@
   background: none;
   font: inherit;
   font-size: var(--font-md);
-  color: var(--fg-tertiary);
+  color: var(--fg-secondary-solid);
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
@@ -52,7 +52,7 @@
   }
 
   &[data-disabled]:hover:not([data-pressed]) {
-    color: var(--fg-secondary);
+    color: var(--fg-secondary-solid);
   }
 
   &:focus-visible {

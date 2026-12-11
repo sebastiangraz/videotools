@@ -140,7 +140,7 @@ describe("Mark", () => {
     await renderApp("/mark");
     await pickSource(user, file("shot.png", "image/png"));
     await pickLogo(user);
-    expect(screen.queryByRole("button", { name: /shuffle/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("switch", { name: /shuffle/i })).not.toBeInTheDocument();
   });
 
   it("previews the first frame through the engine once both are picked, and again when the style changes", async () => {
@@ -315,7 +315,7 @@ describe("Mark", () => {
     // Shuffling, each frame shows the mark where its stay puts it: 9.996s,
     // 10.00 as ffmpeg prints it, at the cadence of 2 is five stays, each
     // somewhere new
-    await user.click(screen.getByRole("button", { name: /shuffle/i }));
+    await user.click(screen.getByRole("switch", { name: /shuffle/i }));
     await waitFor(() => expect(renderMock).toHaveBeenCalledTimes(2));
     const positions = previewed(1).frames.map((frame) => frame.position);
     expect(positions).toHaveLength(SCRUB_FRAMES);
@@ -377,7 +377,7 @@ describe("Mark", () => {
     await pickLogo(user, logo);
     await user.click(screen.getByRole("button", { name: /blur/i }));
     await user.click(screen.getByRole("button", { name: /small/i }));
-    await user.click(screen.getByRole("button", { name: /shuffle/i }));
+    await user.click(screen.getByRole("switch", { name: /shuffle/i }));
     await user.click(markButton());
 
     const { tool, files, options } = await engineRun();
@@ -419,7 +419,7 @@ describe("Mark", () => {
 
     await pickLogo(user);
     await user.click(screen.getByRole("button", { name: /large/i }));
-    await user.click(screen.getByRole("button", { name: /shuffle/i }));
+    await user.click(screen.getByRole("switch", { name: /shuffle/i }));
     expect(
       screen.getByText(
         'npx @videotools/cli MARK "<file|folder|glob>" --logo "logo.png" --position bottom-right --size large --style glass --shuffle --quality 100',

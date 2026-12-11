@@ -5,7 +5,7 @@
   gap: 0.4em;
   font-size: var(--font-sm);
   letter-spacing: 0.05em;
-  color: var(--fg-tertiary);
+  color: var(--fg-tertiary-solid);
   text-decoration: none;
   white-space: nowrap;
   min-width: 0;

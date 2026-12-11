@@ -93,10 +93,10 @@
 
 .circle {
   composes: inputAccent from global;
-  --bg-1: color-mix(in srgb, var(--fg) 10%, var(--bg));
-  --border-solid: color-mix(in srgb, var(--fg) 16%, var(--bg));
+  --bg-1: color-mix(in srgb, var(--fg) 12%, var(--bg));
+  --border-solid: color-mix(in srgb, var(--fg) 24%, var(--bg));
   corner-shape: round;
-  width: min(100%, 20px);
+  width: min(100%, 12px);
   aspect-ratio: 1;
   border-radius: 99em;
 }
