@@ -200,7 +200,7 @@
     grid-row: 2 / -1;
     align-self: stretch;
     justify-self: end;
-    padding: 0.75rem;
+    padding: 1.25rem;
     font-size: var(--font-sm);
     width: calc(2 * 2.5rem + 1lh + 4 * 0.5rem);
     aspect-ratio: auto;
