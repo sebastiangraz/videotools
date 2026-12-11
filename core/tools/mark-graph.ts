@@ -43,6 +43,17 @@ const SOBEL = {
   y: [-1, -2, -1, 0, 0, 0, 1, 2, 1],
 };
 
+// Slope towards the light as one kernel (×100 for integer taps).
+const lightKernel = (deg: number) => {
+  const [lx, ly] = towards(deg);
+  return SOBEL.x.map((k, i) => Math.round(-100 * (k * lx + SOBEL.y[i] * ly))).join("|");
+};
+
+// 16-bit heightfields: at 8 bits their steps become rings across the glass,
+// and the lens's offsets can't pass ±127px.
+const FULL = 65535;
+const MID = 32768;
+
 const MERGE_GBR = "mergeplanes=map0s=0:map0p=0:map1s=1:map1p=0:map2s=2:map2p=0:format=gbrp";
 
 // `margin` is the glass padding around the logo; `gap` its distance from the
@@ -239,35 +250,42 @@ export function watermarkGraph(
     ].join(";");
   }
 
-  // Pressed into the frame: the backdrop in the logo's shape, shaded, an
-  // inner shadow under the edges nearest the light and a highlight along the
-  // far ones. Both are the logo's slope towards the light, blurred over the
-  // depth: the blur moved that far towards the light less it moved away.
+  // Pressed into the frame, as a black and a white layer over it lit off the
+  // surface's height: flat, sloping gently down towards the logo over a wide
+  // blur, then rounding over a narrow one down the wall and out onto a shaded
+  // floor. Shadow where it faces away from the light, highlight where it faces
+  // it, nothing cut to the logo's edge.
   if (style === "deboss" && view === "render") {
-    const depth = shorter * M.debossDepthRatio;
-    const room = Math.ceil(depth);
-    const [dx, dy] = towards(M.lightAngle).map((n) => Math.round(n * depth));
-    const moved = (side: number) =>
-      `crop=${BW}:${BH}:${P - G + room - side * dx}:${P - G + room - side * dy}`;
-    const shade = M.debossShade.toFixed(3);
+    const wall = shorter * M.debossWallRatio;
+    const slope = shorter * M.debossSlopeRatio;
+    // Room for the wider blur, corner even.
+    const reach = Math.ceil(3 * Math.max(wall, slope)) + 1;
+    const F = reach + ((reach + P) % 2);
+    const [FW, FH] = [LW + 2 * F, LH + 2 * F];
+    // The wall's steepest slope reads ±MID.
+    const lightScale = (MID * wall * Math.sqrt(2 * Math.PI)) / (8 * 100 * FULL);
+    const [shadow, highlight] = [M.debossShadow, M.debossHighlight].map((o) =>
+      ((o * FULL) / MID).toPrecision(6),
+    );
     return [
-      `${pad}${open},split[base][src]`,
-      `[src]crop=${CW}:${CH}:${CX}:${CY},${toRgb}format=rgba,${box},lutrgb=r=val*${shade}:g=val*${shade}:b=val*${shade},split=3[floor][dark][bright]`,
-      `[1:v]format=rgba${trim},${scaleLogo},pad=${CW}:${CH}:${P}:${P}:color=black@0,format=rgba,alphaextract,format=gray,split[mask][mb]`,
-      `[mb]gblur=sigma=${depth.toFixed(2)}:steps=2,pad=${CW + 2 * room}:${CH + 2 * room}:${room}:${room},split[bt][ba]`,
-      `[bt]${moved(1)},split[t1][t2]`,
-      `[ba]${moved(-1)},split[a1][a2]`,
-      `[t1][a1]blend=all_mode=subtract[shadowAlpha]`,
-      `[a2][t2]blend=all_mode=subtract[highlightAlpha]`,
+      `${pad}${open}[base]`,
+      `[1:v]format=rgba${trim},${scaleLogo},pad=${FW}:${FH}:${F}:${F}:color=black@0,format=rgba,split=3[dark][bright][lm]`,
+      `[lm]alphaextract,format=gray,format=gray16le,split[mw][ms]`,
+      `[mw]gblur=sigma=${wall.toFixed(2)}:steps=2,negate[top]`,
+      `[ms]gblur=sigma=${slope.toFixed(2)}:steps=2,lut=c0='${FULL}-val*${M.debossSlope}'[slope]`,
+      `[top][slope]blend=all_mode=multiply,split[h1][h2]`,
+      // Light falls off like a surface's, t/√(1+t²) of the slope × gain: steep
+      // walls saturate, gentle slopes still show.
+      `[h1]convolution=0m='${lightKernel(M.lightAngle)}':0rdiv=${lightScale.toPrecision(6)}:0bias=${MID},lut=c0='st(0,(val-${MID})*${(M.debossGain / MID).toPrecision(6)});${MID}+${MID}*ld(0)/sqrt(1+ld(0)*ld(0))',split[lit1][lit2]`,
+      // The shadow screened with the floor's shade.
+      `[lit1][h2]blend=all_expr='${FULL}-(${FULL}-clip(${MID}-A,0,${MID})*${shadow})*(1-(1-B/${FULL})*${(1 - M.debossShade).toFixed(3)})',format=gray[shadowAlpha]`,
+      `[lit2]lut=c0='clip(val-${MID},0,${MID})*${highlight}',format=gray[highlightAlpha]`,
       `[dark]lutrgb=r=0:g=0:b=0[black]`,
-      `[black][shadowAlpha]alphamerge,colorchannelmixer=aa=${M.debossShadow}[shadow]`,
+      `[black][shadowAlpha]alphamerge${fading(FW, FH)}${fromRgb}[shadow]`,
       `[bright]lutrgb=r=255:g=255:b=255[white]`,
-      `[white][highlightAlpha]alphamerge,colorchannelmixer=aa=${M.debossHighlight}[highlight]`,
-      `[floor][shadow]overlay=format=auto[shaded]`,
-      `[shaded][highlight]overlay=format=auto[pressed]`,
-      `[mask]${box}[shape]`,
-      `[pressed][shape]alphamerge${fading(BW, BH)}${fromRgb}[cell]`,
-      `[base][cell]${onto(corner(G))}[out]`,
+      `[white][highlightAlpha]alphamerge${fading(FW, FH)}${fromRgb}[highlight]`,
+      `[base][shadow]${onto(corner(F))}[shaded]`,
+      `[shaded][highlight]${onto(corner(F))}[out]`,
     ].join(";");
   }
 
@@ -300,10 +318,6 @@ export function watermarkGraph(
   const SS = 2;
   const [CW2, CH2, LW2, LH2, P2, BW2, BH2] = [CW, CH, LW, LH, P, BW, BH].map((n) => n * SS);
   const box2 = `crop=${BW2}:${BH2}:${P2 - G * SS}:${P2 - G * SS}`;
-  // 16-bit lens: at 8 bits the heightfield's steps become rings across the
-  // glass, and offsets can't pass ±127px.
-  const FULL = 65535;
-  const MID = 32768;
   // Wide + narrow blur, averaged: half height on a straight edge. Edge slope
   // is FULL/(σ√2π); the narrow one is 3× steeper, so the mean's 2×. Left
   // unclipped: clipping each blur at the edge's half height creased it along
@@ -379,13 +393,8 @@ export function watermarkGraph(
         fps: video.fps ?? DEFAULT_FPS,
       })
     : fixedRig(M.lightAngle);
-  // Slope towards the light as one kernel (×100 for integer taps), scaled like
-  // the lens so the steepest edge reads the cosine to the light, ±1 facing it
-  // or away.
-  const lightKernel = (deg: number) => {
-    const [lx, ly] = towards(deg);
-    return SOBEL.x.map((k, i) => Math.round(-100 * (k * lx + SOBEL.y[i] * ly))).join("|");
-  };
+  // Scaled like the lens so the steepest edge reads the cosine to the light,
+  // ±1 facing it or away.
   const lightScale = MID / (8 * 100 * edgeSlope);
   const lighting = `${rig.follow("convolution", { "0m": lightKernel })}=0m='${lightKernel(rig.angle)}':0rdiv=${lightScale.toPrecision(6)}:0bias=${MID}`;
   // Rim and glint are their own layers on either side of side-on, rimGap/2

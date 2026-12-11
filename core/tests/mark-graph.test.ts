@@ -337,12 +337,13 @@ describe("watermarkGraph", () => {
     for (const style of MARK_STYLES) {
       const graph = watermarkGraph(video, logo, { style, position: "top-left" });
       // plain overlays the logo itself; the glass filters its box, cut from
-      // their padded cell a multiple of 8 in, an edge's guard kept
+      // their padded cell a multiple of 8 in, an edge's guard kept; deboss
+      // lays its layers out with room of their own, as the shadow
       const [x, y] = /.*overlay=x=(\d+):y=(\d+)/.exec(graph)!.slice(1).map(Number);
       const guard = l.LX - x;
       expect(l.LY - y).toBe(guard);
       if (style === "plain") expect(guard).toBe(0);
-      else {
+      else if (style !== "deboss") {
         expect(guard).toBeGreaterThanOrEqual(Math.min(8, l.margin));
         expect(guard).toBeLessThanOrEqual(l.margin);
         expect((l.margin - guard) % 8).toBe(0);
@@ -371,6 +372,26 @@ describe("watermarkGraph", () => {
         expect(graph).toContain(`[base][shadow]overlay=x=${l.LX - x}:y=${l.LY - x},`);
         expect((l.LX - x) & 1).toBe(0);
         expect((l.LY - x) & 1).toBe(0);
+      }
+    }
+  });
+
+  it("gives the deboss room for its widest blur, whatever the size and position", () => {
+    for (const size of Object.keys(MARK_SIZES) as (keyof typeof MARK_SIZES)[]) {
+      for (const position of Object.keys(MARK_POSITIONS) as (keyof typeof MARK_POSITIONS)[]) {
+        const l = watermarkLayout(video, logo, size, position);
+        const graph = watermarkGraph(video, logo, { style: "deboss", size, position });
+        const [, w, h, inset] = /pad=(\d+):(\d+):(\d+):\3:/.exec(graph)!.map(Number);
+        const sigmas = [...graph.matchAll(/gblur=sigma=([\d.]+)/g)].map(([, s]) => Number(s));
+        // 3σ clear on every side of the logo
+        expect(inset).toBeGreaterThanOrEqual(3 * Math.max(...sigmas));
+        expect([w - l.LW, h - l.LH]).toEqual([2 * inset, 2 * inset]);
+        // both layers on the frame around the logo, corner even
+        for (const layer of ["[base][shadow]", "[shaded][highlight]"]) {
+          expect(graph).toContain(`${layer}overlay=x=${l.LX - inset}:y=${l.LY - inset},`);
+        }
+        expect((l.LX - inset) & 1).toBe(0);
+        expect((l.LY - inset) & 1).toBe(0);
       }
     }
   });

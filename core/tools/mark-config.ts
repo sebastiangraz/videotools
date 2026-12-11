@@ -94,15 +94,23 @@ export const MARK = {
   // Blur style logo pixel opacity over the frost.
   blurLogoOpacity: 0.05,
 
-  // Deboss depth fraction of the width and height minimum: how far in from
-  // the edges its shadow and highlight reach.
-  debossDepthRatio: 0.002,
+  // Deboss wall blur fraction of the width and height minimum: how rounded
+  // its top and bottom edges are.
+  debossWallRatio: 0.0025,
+  // Deboss downward slope blur fraction of the width and height minimum: how
+  // far out the surface starts falling towards the logo.
+  debossSlopeRatio: 0.008,
+  // Deboss downward slope share of the full depth.
+  debossSlope: 0.4,
+  // Deboss light gain on the slope: more saturates more of the wall and lifts
+  // the downward slope.
+  debossGain: 1,
   // Deboss floor brightness multiplier.
-  debossShade: 0.85,
-  // Deboss inner shadow opacity, under the edges nearest the light.
-  debossShadow: 0.6,
-  // Deboss inner highlight opacity, along the edges away from the light.
-  debossHighlight: 0.4,
+  debossShade: 0.94,
+  // Deboss shadow opacity where the wall faces straight away from the light.
+  debossShadow: 0.9,
+  // Deboss highlight opacity where the wall faces straight into the light.
+  debossHighlight: 0.7,
 
   // Rotation seconds at each position, fades included, at least: the clip
   // divides into equal stays.
