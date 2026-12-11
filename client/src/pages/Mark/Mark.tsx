@@ -322,32 +322,28 @@ export const Mark = () => {
               disabled={run.busy}
             />
           </div>
-          <div
-            className={cx(form.formGroup, styles.markPosition)}
-            data-shuffling={shuffling || undefined}
-          >
-            {/* Images can't be shuffled */}
-            {still ? (
-              <span id="markPosition" className={cx(form.label, styles.markPlace)}>
-                Place
-              </span>
-            ) : (
-              <button
-                type="button"
-                className={cx(form.label, styles.markPlace)}
-                aria-label="Shuffle"
-                aria-pressed={shuffle !== null}
-                onClick={() => setShuffle((on) => (on ? null : shuffleRoute(position)))}
-                disabled={run.busy}
-              >
-                <span id="markPosition" className={styles.markPlaceIdle}>
+          <div className={cx(form.formGroup, styles.markPosition)}>
+            <div className={styles.markPlace}>
+              {/* Images can't be shuffled */}
+              {still ? (
+                <span id="markPosition" className={form.label}>
                   Place
                 </span>
-                <span className={styles.markPlaceShuffle}>
-                  {shuffle ? "Shuffling" : "Shuffle?"}
-                </span>
-              </button>
-            )}
+              ) : (
+                <>
+                  <Switch
+                    id="markShuffle"
+                    checked={shuffling}
+                    onCheckedChange={(on) => setShuffle(on ? shuffleRoute(position) : null)}
+                    disabled={run.busy}
+                    size="micro"
+                  />
+                  <label htmlFor="markShuffle" className={form.label}>
+                    Shuffle
+                  </label>
+                </>
+              )}
+            </div>
             <ToggleGrid
               labelledBy="markPosition"
               options={POSITIONS}
