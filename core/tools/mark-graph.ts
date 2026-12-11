@@ -54,6 +54,10 @@ const lightKernel = (deg: number) => {
 const FULL = 65535;
 const MID = 32768;
 
+// Refraction runs at 2×: remap moves whole pixels only, so at 1× the bevel
+// would step.
+const SS = 2;
+
 const MERGE_GBR = "mergeplanes=map0s=0:map0p=0:map1s=1:map1p=0:map2s=2:map2p=0:format=gbrp";
 
 // `margin` is the glass padding around the logo; `gap` its distance from the
@@ -162,7 +166,7 @@ export function watermarkGraph(
 ): string {
   const M = { ...MARK, ...tuning, ...MARK_BY_VIEW[view] };
   const layout = watermarkLayout(video, bounds, size, position);
-  const { VW, VH, LW, LH, margin } = layout;
+  const { VW, VH, LW, LH, margin, gap } = layout;
   // Given a route, the mark stops at each of its positions in turn, a stay
   // each, looping it. A clip of unknown length stays put.
   const rotating = route.length > 1 && video.duration > 0;
@@ -250,42 +254,64 @@ export function watermarkGraph(
     ].join(";");
   }
 
-  // Pressed into the frame, as a black and a white layer over it lit off the
-  // surface's height: flat, sloping gently down towards the logo over a wide
-  // blur, then rounding over a narrow one down the wall and out onto a shaded
-  // floor. Shadow where it faces away from the light, highlight where it faces
-  // it, nothing cut to the logo's edge.
+  // Pressed into the frame. The depth steps sharply down into the logo
+  // (debossSharp of it) and rounds down a wall over a narrow blur, the surface
+  // sloping gently down to meet them over a wide one. It is lit off the
+  // depth's slope towards the light, falling off like a surface's light, as
+  // t/√(1+t²) of slope × gain: steep walls saturate, gentle slopes still show.
+  // The floor is shaded and occluded where it meets the walls, most in grooves
+  // and corners. The light adds and the dark takes away debossTint of the
+  // backdrop's own colour (plus-lighter, plus-darker). The backdrop bends in
+  // as if seen from the light, moving towards it with the slope's depth, which
+  // stretches it over the lit walls. At 2×, as the lens; the maps are once only.
   if (style === "deboss" && view === "render") {
+    const bend = M.debossBend;
+    // The slope, its bend and all, kept within the gap.
+    const slope = Math.min(shorter * M.debossSlopeRatio, gap / (3 + bend));
+    const reach = Math.ceil((3 + bend) * slope);
+    const R = Math.min(reach + ((reach + P) % 2), gap);
+    const [DW, DH] = [LW + 2 * R, LH + 2 * R];
+    const [DW2, DH2, LW2, LH2, R2] = [DW, DH, LW, LH, R].map((n) => n * SS);
+    const sigma = (blur: number) => `gblur=sigma=${(blur * SS).toFixed(2)}:steps=2`;
     const wall = shorter * M.debossWallRatio;
-    const slope = shorter * M.debossSlopeRatio;
-    // Room for the wider blur, corner even.
-    const reach = Math.ceil(3 * Math.max(wall, slope)) + 1;
-    const F = reach + ((reach + P) % 2);
-    const [FW, FH] = [LW + 2 * F, LH + 2 * F];
-    // The wall's steepest slope reads ±MID.
-    const lightScale = (MID * wall * Math.sqrt(2 * Math.PI)) / (8 * 100 * FULL);
-    const [shadow, highlight] = [M.debossShadow, M.debossHighlight].map((o) =>
-      ((o * FULL) / MID).toPrecision(6),
-    );
+    // The rounded wall's steepest slope reads ±MID.
+    const lightScale = (MID * wall * SS * Math.sqrt(2 * Math.PI)) / (8 * 100 * FULL);
+    const [lx, ly] = towards(M.lightAngle);
+    const sampleAt = (c: "X" | "Y", along: number, last: number) =>
+      `geq=lum='round(clip(${c}-p(X,Y)*${((bend * slope * SS * along) / FULL).toPrecision(6)},0,${last}))'`;
+    const [sharp, shade, tint] = [M.debossSharp, 1 - M.debossShade, M.debossTint];
+    const toLayer = `format=gray,scale=${DW}:${DH}:flags=bicubic,format=gbrp`;
+    const each = (expr: string) => ["r", "g", "b"].map((c) => `${c}='${expr}'`).join(":");
     return [
-      `${pad}${open}[base]`,
-      `[1:v]format=rgba${trim},${scaleLogo},pad=${FW}:${FH}:${F}:${F}:color=black@0,format=rgba,split=3[dark][bright][lm]`,
-      `[lm]alphaextract,format=gray,format=gray16le,split[mw][ms]`,
-      `[mw]gblur=sigma=${wall.toFixed(2)}:steps=2,negate[top]`,
-      `[ms]gblur=sigma=${slope.toFixed(2)}:steps=2,lut=c0='${FULL}-val*${M.debossSlope}'[slope]`,
-      `[top][slope]blend=all_mode=multiply,split[h1][h2]`,
-      // Light falls off like a surface's, t/√(1+t²) of the slope × gain: steep
-      // walls saturate, gentle slopes still show.
+      `${pad}${open},split[base][src]`,
+      `[src]crop=${DW}:${DH}:${corner(R).join(":")},${toRgb}format=gbrp,scale=${DW2}:${DH2}:flags=bicubic[src2]`,
+      `[1:v]format=rgba${trim},scale=${LW2}:${LH2}:flags=lanczos,pad=${DW2}:${DH2}:${R2}:${R2}:color=black@0,format=rgba,alphaextract,format=gray,format=gray16le,split=5[m1][m2][m3][m4][m5]`,
+      `[m2]${sigma(wall)}[wall]`,
+      `[m1][wall]blend=all_expr='${FULL}-A*${sharp}-B*${(1 - sharp).toFixed(3)}'[top]`,
+      `[m3]${sigma(slope)},split=4[w1][w2][w3][w4]`,
+      `[w1]lut=c0='${FULL}-val*${M.debossSlope}'[dip]`,
+      `[top][dip]blend=all_mode=multiply,split[h1][h2]`,
+      `[m5]${sigma(shorter * M.debossOcclusionRatio)}[around]`,
+      `[m4][around]blend=all_expr='A*(1-B/${FULL})*${M.debossOcclusion}'[occlusion]`,
+      // Floor shade and occlusion, screened.
+      `[h2][occlusion]blend=all_expr='${FULL}-(${FULL}-(${FULL}-A)*${shade.toFixed(3)})*(1-B/${FULL})'[dim]`,
       `[h1]convolution=0m='${lightKernel(M.lightAngle)}':0rdiv=${lightScale.toPrecision(6)}:0bias=${MID},lut=c0='st(0,(val-${MID})*${(M.debossGain / MID).toPrecision(6)});${MID}+${MID}*ld(0)/sqrt(1+ld(0)*ld(0))',split[lit1][lit2]`,
-      // The shadow screened with the floor's shade.
-      `[lit1][h2]blend=all_expr='${FULL}-(${FULL}-clip(${MID}-A,0,${MID})*${shadow})*(1-(1-B/${FULL})*${(1 - M.debossShade).toFixed(3)})',format=gray[shadowAlpha]`,
-      `[lit2]lut=c0='clip(val-${MID},0,${MID})*${highlight}',format=gray[highlightAlpha]`,
-      `[dark]lutrgb=r=0:g=0:b=0[black]`,
-      `[black][shadowAlpha]alphamerge${fading(FW, FH)}${fromRgb}[shadow]`,
-      `[bright]lutrgb=r=255:g=255:b=255[white]`,
-      `[white][highlightAlpha]alphamerge${fading(FW, FH)}${fromRgb}[highlight]`,
-      `[base][shadow]${onto(corner(F))}[shaded]`,
-      `[shaded][highlight]${onto(corner(F))}[out]`,
+      `[lit1]lut=c0='clip(val-${MID},0,${MID})*${((M.debossHighlight * FULL) / MID).toPrecision(6)}',${toLayer}[lift]`,
+      // The shadow screened with the dimming.
+      `[lit2][dim]blend=all_expr='${FULL}-(${FULL}-clip(${MID}-A,0,${MID})*${((M.debossShadow * FULL) / MID).toPrecision(6)})*(1-B/${FULL})',${toLayer}[sink]`,
+      `[w2]${sampleAt("X", lx, DW2 - 1)}[mapx]`,
+      `[w3]${sampleAt("Y", ly, DH2 - 1)}[mapy]`,
+      `[src2][mapx][mapy]remap,scale=${DW}:${DH}:flags=bicubic,split[bent][tinted]`,
+      // Built-in blends only: an expression per pixel would cost more than the rest.
+      `[tinted]lutrgb=${each(`val*${tint}+${(255 * (1 - tint)).toFixed(1)}`)},split[c1][c2]`,
+      `[c1][lift]blend=all_mode=multiply[light]`,
+      `[c2][sink]blend=all_mode=multiply[dark]`,
+      `[bent][light]blend=all_mode=addition[lifted]`,
+      `[lifted][dark]blend=all_mode=subtract,format=gbrap[pressed]`,
+      // Only what it reaches changes: no conversion round trip leaves a box.
+      `[w4]lut=c0='clip(val*64,0,${FULL})',format=gray,scale=${DW}:${DH}:flags=bicubic[reached]`,
+      `[pressed][reached]alphamerge${fading(DW, DH)}${fromRgb}[cell]`,
+      `[base][cell]${onto(corner(R))}[out]`,
     ].join(";");
   }
 
@@ -313,9 +339,6 @@ export function watermarkGraph(
           `[er1][er3]blend=all_expr='A+(B-A)*${rimPart.toFixed(3)}'[eroded]`,
         ];
 
-  // Refraction runs at 2×: remap moves whole pixels only, so at 1× the bevel
-  // would step.
-  const SS = 2;
   const [CW2, CH2, LW2, LH2, P2, BW2, BH2] = [CW, CH, LW, LH, P, BW, BH].map((n) => n * SS);
   const box2 = `crop=${BW2}:${BH2}:${P2 - G * SS}:${P2 - G * SS}`;
   // Wide + narrow blur, averaged: half height on a straight edge. Edge slope

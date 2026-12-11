@@ -94,12 +94,27 @@ export const MARK = {
   // Blur style logo pixel opacity over the frost.
   blurLogoOpacity: 0.05,
 
+  // Deboss wall share that steps sharply down at the logo's edge; the rest
+  // rounds down over debossWallRatio.
+  debossSharp: 0.12,
   // Deboss wall blur fraction of the width and height minimum: how rounded
   // its top and bottom edges are.
-  debossWallRatio: 0.0025,
+  debossWallRatio: 0.0032,
   // Deboss downward slope blur fraction of the width and height minimum: how
   // far out the surface starts falling towards the logo.
   debossSlopeRatio: 0.008,
+  // Deboss bend: how far the backdrop on the floor moves towards the light,
+  // in slope blurs. Past ~2.5 it folds over the lit walls.
+  debossBend: 0.5,
+  // Deboss occlusion blur fraction of the width and height minimum: how far
+  // across the floor it darkens from the walls.
+  debossOcclusionRatio: 0.004,
+  // Deboss occlusion opacity, in a groove too narrow for any floor.
+  debossOcclusion: 0.4,
+  // Deboss colour of the light its highlight adds and its shadow takes away:
+  // white at 0 (plus-lighter, plus-darker), the backdrop's own at 1, which
+  // brightens and darkens it in proportion, keeping its hue.
+  debossTint: 0.5,
   // Deboss downward slope share of the full depth.
   debossSlope: 0.4,
   // Deboss light gain on the slope: more saturates more of the wall and lifts
@@ -108,9 +123,9 @@ export const MARK = {
   // Deboss floor brightness multiplier.
   debossShade: 0.94,
   // Deboss shadow opacity where the wall faces straight away from the light.
-  debossShadow: 0.9,
+  debossShadow: 0.7,
   // Deboss highlight opacity where the wall faces straight into the light.
-  debossHighlight: 0.7,
+  debossHighlight: 0.9,
 
   // Rotation seconds at each position, fades included, at least: the clip
   // divides into equal stays.
@@ -208,5 +223,6 @@ export const isMarkView = (value: unknown): value is MarkView =>
 export const MARK_TUNING = {
   coreGain: [1, 40],
   thinRefract: [0, 1],
+  lightAngle: [-180, 180],
 } satisfies Partial<Record<keyof typeof MARK, [number, number]>>;
 export type MarkTuning = Partial<Record<keyof typeof MARK_TUNING, number>>;

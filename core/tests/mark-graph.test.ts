@@ -286,6 +286,11 @@ describe("watermarkGraph", () => {
   });
   const video = info(1920, 1080, "h264");
   const logo = info(400, 400, "png");
+  // The logo scaled to its box; the deboss works at 2× throughout.
+  const scaled = (style: string, { LW, LH }: { LW: number; LH: number }) => {
+    const k = style === "deboss" ? 2 : 1;
+    return `scale=${k * LW}:${k * LH}:`;
+  };
 
   it("crops a logo to its visible bounds and lays it out by them", () => {
     const bounds = { x: 50, y: 160, width: 300, height: 80 };
@@ -293,7 +298,7 @@ describe("watermarkGraph", () => {
     for (const style of MARK_STYLES) {
       const graph = watermarkGraph(video, logo, { style, bounds });
       expect(graph).toContain("[1:v]format=rgba,crop=300:80:50:160,");
-      expect(graph).toContain(`scale=${l.LW}:${l.LH}:`);
+      expect(graph).toContain(scaled(style, l));
     }
   });
 
@@ -328,7 +333,7 @@ describe("watermarkGraph", () => {
     const l = watermarkLayout(video, logo, "small");
     for (const style of MARK_STYLES) {
       const graph = watermarkGraph(video, logo, { style, size: "small" });
-      expect(graph).toContain(`scale=${l.LW}:${l.LH}:`);
+      expect(graph).toContain(scaled(style, l));
     }
   });
 
@@ -338,7 +343,7 @@ describe("watermarkGraph", () => {
       const graph = watermarkGraph(video, logo, { style, position: "top-left" });
       // plain overlays the logo itself; the glass filters its box, cut from
       // their padded cell a multiple of 8 in, an edge's guard kept; deboss
-      // lays its layers out with room of their own, as the shadow
+      // presses with room of its own
       const [x, y] = /.*overlay=x=(\d+):y=(\d+)/.exec(graph)!.slice(1).map(Number);
       const guard = l.LX - x;
       expect(l.LY - y).toBe(guard);
@@ -376,20 +381,21 @@ describe("watermarkGraph", () => {
     }
   });
 
-  it("gives the deboss room for its widest blur, whatever the size and position", () => {
+  it("gives the deboss room for its slope's blur and bend, within the gap, whatever the size and position", () => {
     for (const size of Object.keys(MARK_SIZES) as (keyof typeof MARK_SIZES)[]) {
       for (const position of Object.keys(MARK_POSITIONS) as (keyof typeof MARK_POSITIONS)[]) {
         const l = watermarkLayout(video, logo, size, position);
         const graph = watermarkGraph(video, logo, { style: "deboss", size, position });
-        const [, w, h, inset] = /pad=(\d+):(\d+):(\d+):\3:/.exec(graph)!.map(Number);
-        const sigmas = [...graph.matchAll(/gblur=sigma=([\d.]+)/g)].map(([, s]) => Number(s));
-        // 3σ clear on every side of the logo
+        // Read at 2×, as the mask is padded and blurred
+        const [, w, h, inset] = /pad=(\d+):(\d+):(\d+):\3:/.exec(graph)!.map((n) => Number(n) / 2);
+        const sigmas = [...graph.matchAll(/gblur=sigma=([\d.]+)/g)].map(([, s]) => Number(s) / 2);
+        // 3σ clear on every side of the logo, no further out than the gap
         expect(inset).toBeGreaterThanOrEqual(3 * Math.max(...sigmas));
+        expect(inset).toBeLessThanOrEqual(l.gap);
         expect([w - l.LW, h - l.LH]).toEqual([2 * inset, 2 * inset]);
-        // both layers on the frame around the logo, corner even
-        for (const layer of ["[base][shadow]", "[shaded][highlight]"]) {
-          expect(graph).toContain(`${layer}overlay=x=${l.LX - inset}:y=${l.LY - inset},`);
-        }
+        // cut from the frame and laid back where it was, corner even
+        expect(graph).toContain(`crop=${w}:${h}:${l.LX - inset}:${l.LY - inset},`);
+        expect(graph).toContain(`[base][cell]overlay=x=${l.LX - inset}:y=${l.LY - inset},`);
         expect((l.LX - inset) & 1).toBe(0);
         expect((l.LY - inset) & 1).toBe(0);
       }

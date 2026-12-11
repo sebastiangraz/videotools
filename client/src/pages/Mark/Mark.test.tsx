@@ -236,7 +236,11 @@ describe("Mark", () => {
     await pickSource(user, file("clip.mp4", "video/mp4"));
     await pickLogo(user);
     await waitFor(() => expect(renderMock).toHaveBeenCalledTimes(1));
-    const tuned = { coreGain: MARK.coreGain, thinRefract: MARK.thinRefract };
+    const tuned = {
+      coreGain: MARK.coreGain,
+      thinRefract: MARK.thinRefract,
+      lightAngle: MARK.lightAngle,
+    };
     expect(tuning(0)).toEqual(tuned);
 
     await user.click(document.body);

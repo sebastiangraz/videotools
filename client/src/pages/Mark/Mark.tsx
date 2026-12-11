@@ -67,15 +67,21 @@ const DEBUG_VIEWS: { value: Exclude<MarkView, "render">; label: string }[] = [
   { value: "rim", label: "Rim only" },
 ];
 
-const TUNED: MarkTuning = { coreGain: MARK.coreGain, thinRefract: MARK.thinRefract };
+const TUNED: MarkTuning = {
+  coreGain: MARK.coreGain,
+  thinRefract: MARK.thinRefract,
+  lightAngle: MARK.lightAngle,
+};
 const TUNING_KNOBS = (
   [
     { key: "coreGain", label: "Core gain", step: 1 },
     { key: "thinRefract", label: "Thin refract", step: 0.01 },
+    // All the way round, pointing where the light comes from.
+    { key: "lightAngle", label: "Light angle", step: 1, unit: "°", sweep: 360 },
   ] as const
 ).map(({ key, ...knob }) => {
   const [min, max] = MARK_TUNING[key];
-  return { key, ...knob, min, max };
+  return { key, unit: "", ...knob, min, max };
 });
 
 export const Mark = () => {
@@ -281,17 +287,17 @@ export const Mark = () => {
               </div>
             ))}
             <div className={styles.rotaryRow}>
-              {TUNING_KNOBS.map(({ key, label, ...range }) => (
+              {TUNING_KNOBS.map(({ key, label, unit, ...range }) => (
                 <div key={key} onDoubleClick={() => setTuneValue(key, TUNED[key])}>
                   <SliderRotary
-                    label={`${label} ${tuning[key]}`}
+                    label={`${label} ${tuning[key]}${unit}`}
                     value={tuning[key]}
                     onValueChange={(value) => setTuneValue(key, value)}
                     {...range}
                     disabled={false}
                     showArc={false}
                     pipCount={0}
-                    wheelSteps={Math.round(range.max / range.step)}
+                    wheelSteps={Math.round((range.max - range.min) / range.step)}
                   />
                 </div>
               ))}
