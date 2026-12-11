@@ -15,7 +15,7 @@ import type { SourceMeta } from "@src/hooks/useVideoSource";
 import { toolById } from "@src/tools";
 import { RANGES, SEQUENCE_FORMATS, formatById } from "@videotools/core/formats";
 import form from "@src/form.module.css";
-import { aspectRatioOf, byFilename, cliCommand, fitScale, formatBytes } from "@src/helpers";
+import { aspectRatioOf, byFilename, cliCommand } from "@src/helpers";
 
 const TOOL = toolById("sequence");
 
@@ -24,30 +24,6 @@ const FORMATS = SEQUENCE_FORMATS.map((id) => ({
   value: id,
   label: formatById(id).label,
 }));
-
-// Bytes per pixel per frame at quality 0 → 100: an order-of-magnitude guess.
-const SIZE_BPP: Record<string, { min: number; max: number }> = {
-  mp4: { min: 0.01, max: 0.15 },
-  gif: { min: 0.05, max: 0.5 },
-  webp: { min: 0.01, max: 0.2 },
-  avif: { min: 0.004, max: 0.1 },
-};
-
-function estimateOutputBytes(
-  w: number,
-  h: number,
-  frames: number,
-  format: string,
-  quality: number,
-): number {
-  const bpp = SIZE_BPP[format] ?? SIZE_BPP.mp4;
-  const t = quality / 100;
-  // The tool caps the longest side at 1920
-  const scale = fitScale(w, h, 1920);
-  const pixels = Math.round(w * scale) * Math.round(h * scale);
-  // Quality affects size superlinearly
-  return pixels * frames * (bpp.min + (bpp.max - bpp.min) * t * t);
-}
 
 // The box is shaped like the first image (as the output is), so the card holds
 // still between frames. Lives in the card, so it ticks only while that is open
@@ -123,11 +99,6 @@ export const Sequence = () => {
     }
   };
 
-  const sizeEstimate =
-    files.length > 0 && imageMeta
-      ? ` ~${formatBytes(estimateOutputBytes(imageMeta.w, imageMeta.h, files.length, format, quality))}`
-      : null;
-
   const submit = () =>
     run.start({
       files,
@@ -147,12 +118,7 @@ export const Sequence = () => {
       onSubmit={submit}
       control={
         <SliderRotary
-          label={
-            <>
-              Quality {quality}
-              {sizeEstimate}
-            </>
-          }
+          label={`Quality ${quality}`}
           value={quality}
           onValueChange={setQuality}
           {...QUALITY_KNOB}
