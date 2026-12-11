@@ -57,6 +57,7 @@ const STYLE_OPTIONS: { value: MarkStyle; label: string }[] = [
   { value: "plain", label: "Plain" },
   { value: "glass", label: "Glass" },
   { value: "blur", label: "Blur" },
+  { value: "deboss", label: "Deboss" },
 ];
 
 const DEBUG_VIEWS: { value: Exclude<MarkView, "render">; label: string }[] = [

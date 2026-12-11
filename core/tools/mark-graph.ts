@@ -239,6 +239,38 @@ export function watermarkGraph(
     ].join(";");
   }
 
+  // Pressed into the frame: the backdrop in the logo's shape, shaded, an
+  // inner shadow under the edges nearest the light and a highlight along the
+  // far ones. Both are the logo's slope towards the light, blurred over the
+  // depth: the blur moved that far towards the light less it moved away.
+  if (style === "deboss" && view === "render") {
+    const depth = shorter * M.debossDepthRatio;
+    const room = Math.ceil(depth);
+    const [dx, dy] = towards(M.lightAngle).map((n) => Math.round(n * depth));
+    const moved = (side: number) =>
+      `crop=${BW}:${BH}:${P - G + room - side * dx}:${P - G + room - side * dy}`;
+    const shade = M.debossShade.toFixed(3);
+    return [
+      `${pad}${open},split[base][src]`,
+      `[src]crop=${CW}:${CH}:${CX}:${CY},${toRgb}format=rgba,${box},lutrgb=r=val*${shade}:g=val*${shade}:b=val*${shade},split=3[floor][dark][bright]`,
+      `[1:v]format=rgba${trim},${scaleLogo},pad=${CW}:${CH}:${P}:${P}:color=black@0,format=rgba,alphaextract,format=gray,split[mask][mb]`,
+      `[mb]gblur=sigma=${depth.toFixed(2)}:steps=2,pad=${CW + 2 * room}:${CH + 2 * room}:${room}:${room},split[bt][ba]`,
+      `[bt]${moved(1)},split[t1][t2]`,
+      `[ba]${moved(-1)},split[a1][a2]`,
+      `[t1][a1]blend=all_mode=subtract[shadowAlpha]`,
+      `[a2][t2]blend=all_mode=subtract[highlightAlpha]`,
+      `[dark]lutrgb=r=0:g=0:b=0[black]`,
+      `[black][shadowAlpha]alphamerge,colorchannelmixer=aa=${M.debossShadow}[shadow]`,
+      `[bright]lutrgb=r=255:g=255:b=255[white]`,
+      `[white][highlightAlpha]alphamerge,colorchannelmixer=aa=${M.debossHighlight}[highlight]`,
+      `[floor][shadow]overlay=format=auto[shaded]`,
+      `[shaded][highlight]overlay=format=auto[pressed]`,
+      `[mask]${box}[shape]`,
+      `[pressed][shape]alphamerge${fading(BW, BH)}${fromRgb}[cell]`,
+      `[base][cell]${onto(corner(G))}[out]`,
+    ].join(";");
+  }
+
   const sigma = (shorter * M.blurRatio).toFixed(2);
   const minSigma = (shorter * M.minBlurRatio).toFixed(2);
   const rimSigma = (shorter * M.rimBlurRatio).toFixed(2);

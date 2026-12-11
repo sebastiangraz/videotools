@@ -84,6 +84,7 @@ describe("Mark", () => {
     expect(screen.getByRole("button", { name: /glass/i })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: /plain/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /blur/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /deboss/i })).toBeInTheDocument();
   });
 
   it("takes a photo as the mark source and previews it off its decoded frame", async () => {

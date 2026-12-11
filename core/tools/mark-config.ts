@@ -94,6 +94,16 @@ export const MARK = {
   // Blur style logo pixel opacity over the frost.
   blurLogoOpacity: 0.05,
 
+  // Deboss depth fraction of the width and height minimum: how far in from
+  // the edges its shadow and highlight reach.
+  debossDepthRatio: 0.003,
+  // Deboss floor brightness multiplier.
+  debossShade: 0.85,
+  // Deboss inner shadow opacity, under the edges nearest the light.
+  debossShadow: 0.6,
+  // Deboss inner highlight opacity, along the edges away from the light.
+  debossHighlight: 0.4,
+
   // Rotation seconds at each position, fades included, at least: the clip
   // divides into equal stays.
   rotateCadence: 2,
@@ -176,7 +186,7 @@ export const shuffleRoute = (start: MarkPosition): MarkPosition[] => {
   return route;
 };
 
-export const MARK_STYLES = ["plain", "glass", "blur"] as const;
+export const MARK_STYLES = ["plain", "glass", "blur", "deboss"] as const;
 export type MarkStyle = (typeof MARK_STYLES)[number];
 export const isMarkStyle = (value: unknown): value is MarkStyle =>
   MARK_STYLES.includes(value as MarkStyle);
