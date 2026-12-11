@@ -108,24 +108,24 @@ export const MARK = {
   debossBend: 1.8,
   // Deboss occlusion blur fraction of the width and height minimum: how far
   // across the floor it darkens from the walls.
-  debossOcclusionRatio: 0.005,
+  debossOcclusionRatio: 0.01,
   // Deboss occlusion opacity, in a groove too narrow for any floor.
-  debossOcclusion: 0.3,
+  debossOcclusion: 0.18,
   // Deboss colour of the light its highlight adds and its shadow takes away:
   // white at 0 (plus-lighter, plus-darker), the backdrop's own at 1, which
   // brightens and darkens it in proportion, keeping its hue.
-  debossTint: 0.7,
+  debossTint: 0.2,
   // Deboss downward slope share of the full depth.
   debossSlope: 0.37,
   // Deboss light gain on the slope: more saturates more of the wall and lifts
   // the downward slope.
-  debossGain: 1.25,
+  debossGain: 1.16,
   // Deboss floor brightness multiplier.
   debossShade: 0.96,
   // Deboss shadow opacity where the wall faces straight away from the light.
-  debossShadow: 0.55,
+  debossShadow: 0.66,
   // Deboss highlight opacity where the wall faces straight into the light.
-  debossHighlight: 0.7,
+  debossHighlight: 0.55,
 
   // Rotation seconds at each position, fades included, at least: the clip
   // divides into equal stays.
