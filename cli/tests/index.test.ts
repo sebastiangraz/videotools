@@ -103,11 +103,11 @@ describe.concurrent("videotools", () => {
     expect(stderr).toContain("--quality must be a number from 0 to 100\n");
   });
 
-  it.each(["huge", "24", "401"])("turns away --size %j", async (size) => {
+  it.each(["huge", "0", "101"])("turns away --size %j", async (size) => {
     const { code, stderr } = await cli("mark", clip, "--logo", logo, "--size", size);
     expect(code).toBe(2);
     expect(stderr).toContain(
-      "--size must be one of small, medium, large or a number from 25 to 400\n",
+      "--size must be one of small, medium, large or a number from 1 to 100\n",
     );
   });
 
@@ -135,7 +135,7 @@ describe.concurrent("videotools", () => {
     mark: POSITIONS.map((position, n) => ({
       logo: n % 2 ? undefined : "my logo.svg",
       position,
-      size: ["small", "medium", "large", 25, 150, 400][n % 6],
+      size: ["small", "medium", "large", 1, 50, 100][n % 6],
       style: MARK_STYLES[(n + 1) % 3],
       shuffle: n % 2 === 0,
       // The knob's ends and between

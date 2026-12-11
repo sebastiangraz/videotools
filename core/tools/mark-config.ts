@@ -112,7 +112,7 @@ export const markStays = (duration: number) =>
 export type MarkSizeSpec = { scale: number; gap: number; rim: number; uncapped?: boolean };
 
 export const MARK_SIZES = {
-  small: { scale: 0.66, gap: 1.2, rim: 0.66 },
+  small: { scale: 0.5, gap: 1.2, rim: 0.66 },
   medium: { scale: 1, gap: 1, rim: 1 },
   large: { scale: 2, gap: 1, rim: 1 },
 };
@@ -120,11 +120,19 @@ export type MarkSize = keyof typeof MARK_SIZES;
 export const isMarkSize = (value: unknown): value is MarkSize =>
   typeof value === "string" && Object.hasOwn(MARK_SIZES, value);
 
-// A number is a percentage of medium, its gap and rim between the sizes either
-// side (the end ones' past them), so a size's percentage draws as the size.
+// A size as a number: a percentage, its scale in proportion, medium at
+// MEDIUM_PERCENT.
+export const MARK_SIZE_RANGE = [1, 100] as const;
+const MEDIUM_PERCENT = 20;
+
+export const markPercent = (size: MarkSize | number): number =>
+  typeof size === "number" ? size : MARK_SIZES[size].scale * MEDIUM_PERCENT;
+
+// A percentage takes its gap and rim from the sizes either side of its scale
+// (the end ones' past them).
 export function markSizeSpec(size: MarkSize | number): MarkSizeSpec {
   if (typeof size === "string") return MARK_SIZES[size];
-  const scale = size / 100;
+  const scale = size / MEDIUM_PERCENT;
   const stops = [MARK_SIZES.small, MARK_SIZES.medium, MARK_SIZES.large];
   const above = stops.findIndex((stop) => stop.scale >= scale);
   if (above < 1) return { ...stops.at(above)!, scale };

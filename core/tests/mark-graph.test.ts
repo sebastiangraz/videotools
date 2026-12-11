@@ -2,10 +2,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   MARK,
   MARK_POSITIONS,
+  MARK_SIZE_RANGE,
   MARK_SIZES,
   MARK_STYLES,
   MARK_VIEWS,
+  markPercent,
+  markSizeSpec,
   shuffleRoute,
+  type MarkSize,
 } from "../tools/mark-config.js";
 import { parseBounds, watermarkGraph, watermarkLayout } from "../tools/mark-graph.js";
 
@@ -184,20 +188,32 @@ describe("watermarkLayout sizes", () => {
       expect((l.gap - l.margin) % 2).toBe(0);
     },
   );
+});
 
-  it("sizes a percentage of medium between the sizes either side, and past the ends sets it in as the end one", () => {
-    const bounds = { width: 300, height: 80 };
-    const [least, small, between, medium, large, most] = [25, 66, 83, 100, 200, 400].map((size) =>
-      watermarkLayout(UHD, bounds, size),
-    );
-    expect(between.LW).toBeGreaterThan(small.LW);
-    expect(between.LW).toBeLessThan(medium.LW);
+describe("markSizeSpec", () => {
+  const [first, last] = MARK_SIZE_RANGE;
+  const { small, medium, large } = MARK_SIZES;
+
+  it.each(Object.keys(MARK_SIZES) as MarkSize[])(
+    "draws %s at a whole percentage as itself",
+    (size) => {
+      const percent = markPercent(size);
+      expect(Number.isInteger(percent)).toBe(true);
+      expect(markSizeSpec(percent)).toEqual(MARK_SIZES[size]);
+    },
+  );
+
+  it("scales in proportion, its gap and rim between the sizes either side, the end ones past them", () => {
+    expect(markSizeSpec(2 * markPercent("medium")).scale).toBe(2 * medium.scale);
+    const between = markSizeSpec((markPercent("small") + markPercent("medium")) / 2);
+    expect(between.scale).toBeGreaterThan(small.scale);
+    expect(between.scale).toBeLessThan(medium.scale);
     expect(between.gap).toBeLessThan(small.gap);
     expect(between.gap).toBeGreaterThan(medium.gap);
-    expect(least.LW).toBeLessThan(small.LW);
-    expect(least.gap).toBe(small.gap);
-    expect(most.LW).toBeGreaterThan(large.LW);
-    expect(most.gap).toBe(large.gap);
+    expect(between.rim).toBeGreaterThan(small.rim);
+    expect(between.rim).toBeLessThan(medium.rim);
+    expect(markSizeSpec(first)).toEqual({ ...small, scale: first / markPercent("medium") });
+    expect(markSizeSpec(last)).toEqual({ ...large, scale: last / markPercent("medium") });
   });
 });
 
@@ -310,17 +326,6 @@ describe("watermarkGraph", () => {
     for (const style of MARK_STYLES) {
       const graph = watermarkGraph(video, logo, { style, size: "small" });
       expect(graph).toContain(`scale=${l.LW}:${l.LH}:`);
-    }
-  });
-
-  it("draws a size's percentage of medium as that size", () => {
-    for (const size of Object.keys(MARK_SIZES) as (keyof typeof MARK_SIZES)[]) {
-      const percent = Math.round(MARK_SIZES[size].scale * 100);
-      for (const style of MARK_STYLES) {
-        expect(watermarkGraph(video, logo, { style, size: percent })).toBe(
-          watermarkGraph(video, logo, { style, size }),
-        );
-      }
     }
   });
 

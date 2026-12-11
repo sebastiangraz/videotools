@@ -62,7 +62,7 @@ const CASES = {
     ],
   ],
   mark: [["mark", { style: "plain", quality: 100 }]],
-  "mark-glass": [["mark", { style: "glass", size: 300, position: "center", quality: 100 }]],
+  "mark-glass": [["mark", { style: "glass", size: 60, position: "center", quality: 100 }]],
   ...Object.fromEntries(
     SEQUENCE_FORMATS.map((id) => [`sequence-${id}`, [["sequence", { format: id, quality: 100 }]]]),
   ),

@@ -14,13 +14,13 @@ import { useUndecodableMessage } from "@src/hooks/useMessage";
 import { hasFrames, isStillImage, stillFormat } from "@src/sourceFormat";
 import { toolById } from "@src/tools";
 import { aspectRatioOf, cliCommand, cx, formatClock, toList } from "@src/helpers";
-import { RANGES } from "@videotools/core/formats";
 import {
   MARK,
   MARK_POSITIONS,
+  MARK_SIZE_RANGE,
   MARK_TUNING,
   POSITIONS,
-  markSizeSpec,
+  markPercent,
   shuffleRoute,
   type MarkPosition,
   type MarkSize,
@@ -47,10 +47,9 @@ const SIZE_OPTIONS: { value: MarkSize; label: string }[] = [
   { value: "large", label: "Large" },
 ];
 
-// A percentage of medium.
 const SIZE_FIELD = {
   label: "Custom size",
-  range: RANGES.size,
+  range: MARK_SIZE_RANGE,
   format: { style: "unit", unit: "percent", maximumFractionDigits: 0 },
 } as const;
 
@@ -312,7 +311,7 @@ export const Mark = () => {
               onValueChange={setSize}
               field={{
                 ...SIZE_FIELD,
-                value: Math.round(markSizeSpec(size).scale * 100),
+                value: markPercent(size),
                 onValueChange: setSize,
               }}
               disabled={run.busy}

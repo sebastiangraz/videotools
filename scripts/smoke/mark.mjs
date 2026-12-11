@@ -71,7 +71,7 @@ export function lightGrid({ assets, ...suite }) {
     name: "light",
     videos: videos(LIGHT_VIDEOS),
     vectors: vectors.slice(0, 1),
-    looks: [{ size: 300 }],
+    looks: [{ size: 60 }],
   });
 }
 

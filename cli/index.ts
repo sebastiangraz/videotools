@@ -24,11 +24,14 @@ import { progressBar, removeDir } from "@videotools/core/helpers";
 import { runTool } from "@videotools/core/tools/index";
 import { VALID_TECHNIQUES } from "@videotools/core/tools/loop";
 import {
+  MARK_SIZE_RANGE,
   MARK_SIZES,
   MARK_STYLES,
   POSITIONS,
+  markPercent,
   shuffleRoute,
   type MarkPosition,
+  type MarkSize,
 } from "@videotools/core/tools/mark-config";
 import { binaryPath, install, resvgUrl } from "./binaries.js";
 import { execBinary, running } from "./exec.js";
@@ -168,9 +171,11 @@ const COMMANDS: Record<
       size: {
         arg: "size",
         values: Object.keys(MARK_SIZES),
-        range: RANGES.size,
+        range: MARK_SIZE_RANGE,
         default: "medium",
-        help: "a number is a percentage of medium",
+        help: (Object.keys(MARK_SIZES) as MarkSize[])
+          .map((size) => `${size} is ${markPercent(size)}`)
+          .join(", "),
       },
       style: { arg: "style", values: MARK_STYLES, default: "glass" },
       shuffle: { help: "randomly shuffle the --position value over time" },
