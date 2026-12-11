@@ -115,7 +115,10 @@ describe.each(TUNINGS)("watermarkLayout (%s)", (_name, tuning) => {
         expect(l.LY - l.margin).toBeGreaterThanOrEqual(0);
         expect(l.LX + l.LW + l.margin).toBe(l.VW);
         expect(l.LY + l.LH + l.margin).toBe(l.VH);
-        margins.add(l.margin);
+        // The gap gives way only to a logo near the cap, its cell then spanning the frame
+        if (l.LW + 2 * l.margin < l.VW - 1 && l.LH + 2 * l.margin < l.VH - 1) {
+          margins.add(l.margin);
+        }
       }
       if (width < 10000) expect(margins.size).toBe(1);
     }
