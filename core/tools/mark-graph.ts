@@ -254,28 +254,31 @@ export function watermarkGraph(
     ].join(";");
   }
 
-  // Pressed into the frame. The depth steps sharply down into the logo
-  // (debossSharp of it) and rounds down a wall over a narrow blur, the surface
-  // sloping gently down to meet them over a wide one. It is lit off the
-  // depth's slope towards the light, falling off like a surface's light, as
-  // t/√(1+t²) of slope × gain: steep walls saturate, gentle slopes still show.
-  // The floor is shaded and occluded where it meets the walls, most in grooves
-  // and corners. The light adds and the dark takes away debossTint of the
-  // backdrop's own colour (plus-lighter, plus-darker). The backdrop bends in
-  // as if seen from the light, moving towards it with the slope's depth, which
-  // stretches it over the lit walls. At 2×, as the lens; the maps are once only.
+  // Pressed into the frame, its shape softened first. The depth steps sharply
+  // down into the logo (debossSharp of it) and rounds down a wall over a narrow
+  // blur, the surface sloping gently down to meet them over a wide one. It is
+  // lit off the depth's slope towards the light, falling off like a surface's
+  // light, as t/√(1+t²) of slope × gain: steep walls saturate, gentle slopes
+  // still show. The floor is shaded and occluded where it meets the walls, most
+  // in grooves and corners. The light adds and the dark takes away debossTint
+  // of the backdrop's own colour (plus-lighter, plus-darker). The backdrop
+  // bends in as if seen from the light, moving towards it with the slope's
+  // depth, which stretches it over the lit walls. At 2×, as the lens; the maps
+  // are once only.
   if (style === "deboss" && view === "render") {
     const bend = M.debossBend;
+    const soft = shorter * M.debossShapeRatio;
     // The slope, its bend and all, kept within the gap.
     const slope = Math.min(shorter * M.debossSlopeRatio, gap / (3 + bend));
-    const reach = Math.ceil((3 + bend) * slope);
+    const reach = Math.ceil((3 + bend) * Math.hypot(slope, soft));
     const R = Math.min(reach + ((reach + P) % 2), gap);
     const [DW, DH] = [LW + 2 * R, LH + 2 * R];
     const [DW2, DH2, LW2, LH2, R2] = [DW, DH, LW, LH, R].map((n) => n * SS);
     const sigma = (blur: number) => `gblur=sigma=${(blur * SS).toFixed(2)}:steps=2`;
     const wall = shorter * M.debossWallRatio;
     // The rounded wall's steepest slope reads ±MID.
-    const lightScale = (MID * wall * SS * Math.sqrt(2 * Math.PI)) / (8 * 100 * FULL);
+    const lightScale =
+      (MID * Math.hypot(wall, soft) * SS * Math.sqrt(2 * Math.PI)) / (8 * 100 * FULL);
     const [lx, ly] = towards(M.lightAngle);
     const sampleAt = (c: "X" | "Y", along: number, last: number) =>
       `geq=lum='round(clip(${c}-p(X,Y)*${((bend * slope * SS * along) / FULL).toPrecision(6)},0,${last}))'`;
@@ -285,7 +288,7 @@ export function watermarkGraph(
     return [
       `${pad}${open},split[base][src]`,
       `[src]crop=${DW}:${DH}:${corner(R).join(":")},${toRgb}format=gbrp,scale=${DW2}:${DH2}:flags=bicubic[src2]`,
-      `[1:v]format=rgba${trim},scale=${LW2}:${LH2}:flags=lanczos,pad=${DW2}:${DH2}:${R2}:${R2}:color=black@0,format=rgba,alphaextract,format=gray,format=gray16le,split=5[m1][m2][m3][m4][m5]`,
+      `[1:v]format=rgba${trim},scale=${LW2}:${LH2}:flags=lanczos,pad=${DW2}:${DH2}:${R2}:${R2}:color=black@0,format=rgba,alphaextract,format=gray,format=gray16le,${sigma(soft)},split=5[m1][m2][m3][m4][m5]`,
       `[m2]${sigma(wall)}[wall]`,
       `[m1][wall]blend=all_expr='${FULL}-A*${sharp}-B*${(1 - sharp).toFixed(3)}'[top]`,
       `[m3]${sigma(slope)},split=4[w1][w2][w3][w4]`,

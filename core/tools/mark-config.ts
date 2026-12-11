@@ -94,15 +94,18 @@ export const MARK = {
   // Blur style logo pixel opacity over the frost.
   blurLogoOpacity: 0.05,
 
+  // Deboss shape blur fraction of the width and height minimum: how soft the
+  // whole stamp is, its sharp step and the floor's occlusion included.
+  debossShapeRatio: 0.0004,
   // Deboss wall share that steps sharply down at the logo's edge; the rest
   // rounds down over debossWallRatio.
-  debossSharp: 0.12,
+  debossSharp: 0.4,
   // Deboss wall blur fraction of the width and height minimum: how rounded
   // its top and bottom edges are.
-  debossWallRatio: 0.0032,
+  debossWallRatio: 0.0026,
   // Deboss downward slope blur fraction of the width and height minimum: how
   // far out the surface starts falling towards the logo.
-  debossSlopeRatio: 0.008,
+  debossSlopeRatio: 0.016,
   // Deboss bend: how far the backdrop on the floor moves towards the light,
   // in slope blurs. Past ~2.5 it folds over the lit walls.
   debossBend: 1.8,
@@ -119,13 +122,13 @@ export const MARK = {
   debossSlope: 0.37,
   // Deboss light gain on the slope: more saturates more of the wall and lifts
   // the downward slope.
-  debossGain: 1.16,
+  debossGain: 1.12,
   // Deboss floor brightness multiplier.
   debossShade: 0.96,
   // Deboss shadow opacity where the wall faces straight away from the light.
   debossShadow: 0.66,
   // Deboss highlight opacity where the wall faces straight into the light.
-  debossHighlight: 0.55,
+  debossHighlight: 0.58,
 
   // Rotation seconds at each position, fades included, at least: the clip
   // divides into equal stays.
