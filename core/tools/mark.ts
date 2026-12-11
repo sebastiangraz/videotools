@@ -38,7 +38,7 @@ const lit = (style: MarkStyle, view: MarkView | undefined) =>
 
 type MarkLook = {
   style?: MarkStyle;
-  size?: MarkSize;
+  size?: MarkSize | number;
   position?: MarkPosition;
   view?: MarkView;
   route?: MarkPosition[];
@@ -48,7 +48,7 @@ type MarkLook = {
 export function markLook(options: Record<string, unknown>): Required<Omit<MarkLook, "route">> {
   return {
     style: isMarkStyle(options.style) ? options.style : "glass",
-    size: isMarkSize(options.size) ? options.size : "medium",
+    size: isMarkSize(options.size) ? options.size : clamp(options.size, ...RANGES.size, 100),
     position: isMarkPosition(options.position) ? options.position : "bottom-right",
     view: isMarkView(options.view) ? options.view : "render",
     tuning: Object.fromEntries(

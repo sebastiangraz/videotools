@@ -393,6 +393,37 @@ describe("Mark", () => {
     });
   });
 
+  it("takes a size as a percentage of medium, showing the size picked as one, and previews, exports and shows the number", async () => {
+    const user = userEvent.setup();
+    stubVideo();
+    stubEngine();
+    const lastPreview = () => previewed(vi.mocked(runEngine).mock.calls.length - 1);
+
+    await renderApp("/mark");
+    await showCommandLine(user);
+    await pickSource(user, file("clip.mp4", "video/mp4"));
+    await pickLogo(user);
+    const field = screen.getByRole("textbox", { name: /custom size/i });
+    expect(field).toHaveValue("100%");
+    await user.click(screen.getByRole("button", { name: /small/i }));
+    expect(field).toHaveValue("66%");
+
+    // Focus selects the field's text, so typing replaces it
+    await user.click(field);
+    await user.keyboard("150");
+    expect(screen.getByRole("button", { name: /small/i })).toHaveAttribute("aria-pressed", "false");
+    await waitFor(() => expect(lastPreview()).toMatchObject({ size: 150 }));
+    expect(
+      screen.getByText(
+        'npx @videotools/cli MARK "clip.mp4" --logo "logo.png" --position bottom-right --size 150 --style glass --quality 100',
+      ),
+    ).toBeInTheDocument();
+
+    await user.click(markButton());
+    const { options } = await engineRun();
+    expect(options).toMatchObject({ size: 150 });
+  });
+
   it("names a verbose download after the watermark too, leaving out an unshuffled route", async () => {
     const user = userEvent.setup();
     stubEngine();

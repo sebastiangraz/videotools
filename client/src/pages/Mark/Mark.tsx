@@ -14,11 +14,13 @@ import { useUndecodableMessage } from "@src/hooks/useMessage";
 import { hasFrames, isStillImage, stillFormat } from "@src/sourceFormat";
 import { toolById } from "@src/tools";
 import { aspectRatioOf, cliCommand, cx, formatClock, toList } from "@src/helpers";
+import { RANGES } from "@videotools/core/formats";
 import {
   MARK,
   MARK_POSITIONS,
   MARK_TUNING,
   POSITIONS,
+  markSizeSpec,
   shuffleRoute,
   type MarkPosition,
   type MarkSize,
@@ -44,6 +46,13 @@ const SIZE_OPTIONS: { value: MarkSize; label: string }[] = [
   { value: "medium", label: "Medium" },
   { value: "large", label: "Large" },
 ];
+
+// A percentage of medium.
+const SIZE_FIELD = {
+  label: "Custom size",
+  range: RANGES.size,
+  format: { style: "unit", unit: "percent", maximumFractionDigits: 0 },
+} as const;
 
 const STYLE_OPTIONS: { value: MarkStyle; label: string }[] = [
   { value: "plain", label: "Plain" },
@@ -76,7 +85,7 @@ export const Mark = () => {
   const formatBlocker = useFormatBlocker(source.file, { stills: true }, source.nonSquare);
   const [watermark, setWatermark] = useState<File | null>(null);
   const [styleMode, setStyleMode] = useState<MarkStyle>("glass");
-  const [pickedSize, setPickedSize] = useState<Exclude<MarkSize, "dev">>("medium");
+  const [size, setSize] = useState<MarkSize | number>("medium");
   const [position, setPosition] = useState<MarkPosition>("bottom-right");
   // Reshuffled for each export.
   const [shuffle, setShuffle] = useState<MarkPosition[] | null>(null);
@@ -84,16 +93,9 @@ export const Mark = () => {
   const [previewZoomed, setPreviewZoomed] = useState(false);
   const debug = useDebugMode();
   const [debugView, setDebugView] = useState<MarkView>("render");
-  const [devSize, setDevSize] = useState(false);
-  const size: MarkSize = debug && devSize ? "dev" : pickedSize;
   const [tuning, setTuning] = useState(TUNED);
   const setTuneValue = (key: keyof MarkTuning, value: number) =>
     setTuning((tuned) => ({ ...tuned, [key]: value }));
-  const pickSize = (picked: MarkSize) => {
-    if (picked === "dev") return;
-    setPickedSize(picked);
-    setDevSize(false);
-  };
 
   const preview = useMarkPreview(
     source.file && hasFrames(source.file) ? source.file : null,
@@ -182,7 +184,7 @@ export const Mark = () => {
       command={cliCommand(TOOL.value, toList(source.file), {
         logo: watermark?.name,
         position,
-        size: pickedSize,
+        size,
         style: styleMode,
         shuffle: shuffling,
         quality,
@@ -278,17 +280,6 @@ export const Mark = () => {
                 </label>
               </div>
             ))}
-            <div className={form.switchRow}>
-              <Switch
-                id="markDebug-devSize"
-                checked={devSize}
-                onCheckedChange={setDevSize}
-                disabled={false}
-              />
-              <label htmlFor="markDebug-devSize" className={form.label}>
-                Dev size
-              </label>
-            </div>
             <div className={styles.rotaryRow}>
               {TUNING_KNOBS.map(({ key, label, ...range }) => (
                 <div key={key} onDoubleClick={() => setTuneValue(key, TUNED[key])}>
@@ -318,7 +309,12 @@ export const Mark = () => {
               labelledBy="markSize"
               options={SIZE_OPTIONS}
               value={size}
-              onValueChange={pickSize}
+              onValueChange={setSize}
+              field={{
+                ...SIZE_FIELD,
+                value: Math.round(markSizeSpec(size).scale * 100),
+                onValueChange: setSize,
+              }}
               disabled={run.busy}
             />
           </div>

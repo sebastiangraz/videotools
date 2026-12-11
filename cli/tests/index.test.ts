@@ -86,7 +86,6 @@ describe.concurrent("videotools", () => {
       ["--logo", logo, "--position", "nowhere"],
       `--position must be one of ${POSITIONS.join(", ")}`,
     ],
-    ["mark", ["--logo", logo, "--size", "dev"], "--size must be one of small, medium, large"],
     [
       "mark",
       ["--logo", logo, "--style", "frost"],
@@ -102,6 +101,14 @@ describe.concurrent("videotools", () => {
     const { code, stderr } = await cli("mark", clip, "--logo", logo, `--quality=${quality}`);
     expect(code).toBe(2);
     expect(stderr).toContain("--quality must be a number from 0 to 100\n");
+  });
+
+  it.each(["huge", "24", "401"])("turns away --size %j", async (size) => {
+    const { code, stderr } = await cli("mark", clip, "--logo", logo, "--size", size);
+    expect(code).toBe(2);
+    expect(stderr).toContain(
+      "--size must be one of small, medium, large or a number from 25 to 400\n",
+    );
   });
 
   // Each page shows its settings as a command (client/src/helpers.ts); a
@@ -128,7 +135,7 @@ describe.concurrent("videotools", () => {
     mark: POSITIONS.map((position, n) => ({
       logo: n % 2 ? undefined : "my logo.svg",
       position,
-      size: ["small", "medium", "large"][n % 3],
+      size: ["small", "medium", "large", 25, 150, 400][n % 6],
       style: MARK_STYLES[(n + 1) % 3],
       shuffle: n % 2 === 0,
       // The knob's ends and between

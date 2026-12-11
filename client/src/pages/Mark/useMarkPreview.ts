@@ -45,7 +45,7 @@ export function useMarkPreview(
   source: File | null,
   watermark: File | null,
   styleMode: MarkStyle,
-  size: MarkSize,
+  size: MarkSize | number,
   position: MarkPosition,
   route: MarkPosition[] | null,
   view: MarkView,

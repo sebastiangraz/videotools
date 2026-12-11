@@ -13,7 +13,7 @@ export const MARK = {
   // Long logo area exponent from equal area at 0 to equal short side at 1.
   elongationGain: 0.5,
   // Long logo side cap fraction of the matching frame side.
-  maxSpan: 0.33,
+  maxSpan: 0.96,
   // Edge gap and glass padding fraction of the width and height geometric mean.
   paddingRatio: 0.05,
 
@@ -115,11 +115,23 @@ export const MARK_SIZES = {
   small: { scale: 0.66, gap: 1.2, rim: 0.66 },
   medium: { scale: 1, gap: 1, rim: 1 },
   large: { scale: 2, gap: 1, rim: 1 },
-  dev: { scale: 3, gap: 1, rim: 1.33 },
 };
 export type MarkSize = keyof typeof MARK_SIZES;
 export const isMarkSize = (value: unknown): value is MarkSize =>
   typeof value === "string" && Object.hasOwn(MARK_SIZES, value);
+
+// A number is a percentage of medium, its gap and rim between the sizes either
+// side (the end ones' past them), so a size's percentage draws as the size.
+export function markSizeSpec(size: MarkSize | number): MarkSizeSpec {
+  if (typeof size === "string") return MARK_SIZES[size];
+  const scale = size / 100;
+  const stops = [MARK_SIZES.small, MARK_SIZES.medium, MARK_SIZES.large];
+  const above = stops.findIndex((stop) => stop.scale >= scale);
+  if (above < 1) return { ...stops.at(above)!, scale };
+  const [a, b] = [stops[above - 1], stops[above]];
+  const t = (scale - a.scale) / (b.scale - a.scale);
+  return { scale, gap: a.gap * (1 - t) + b.gap * t, rim: a.rim * (1 - t) + b.rim * t };
+}
 
 // Where along the frame's width and height the logo sits, 0 to 1.
 export const MARK_POSITIONS = {

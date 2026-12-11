@@ -95,7 +95,7 @@ npx @videotools/cli MARK <img.png|folder|glob> … --logo logo.svg
 ```text
 --logo <png|svg>            the watermark (required)
 --position <at>             top-left|top|top-right|left|center|right|bottom-left|bottom|bottom-right (default: bottom-right)
---size <size>               small|medium|large (default: medium)
+--size <size>               small|medium|large or from 25 to 400: a number is a percentage of medium (default: medium)
 --style <style>             plain|glass|blur (default: glass)
 --shuffle                   randomly shuffle the --position value over time
 --quality <n>               from 0 to 100 (default: 100)

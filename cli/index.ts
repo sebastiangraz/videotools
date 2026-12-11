@@ -40,7 +40,7 @@ type Flag = {
   // The value's name in --help; a flag without one is a switch.
   arg?: string;
   values?: readonly string[];
-  // A number's [min, max].
+  // A number's [min, max], taken besides any values.
   range?: readonly [number, number];
   // Where the page starts.
   default?: string;
@@ -167,8 +167,10 @@ const COMMANDS: Record<
       position: { arg: "at", values: POSITIONS, default: "bottom-right" },
       size: {
         arg: "size",
-        values: Object.keys(MARK_SIZES).filter((size) => size !== "dev"),
+        values: Object.keys(MARK_SIZES),
+        range: RANGES.size,
         default: "medium",
+        help: "a number is a percentage of medium",
       },
       style: { arg: "style", values: MARK_STYLES, default: "glass" },
       shuffle: { help: "randomly shuffle the --position value over time" },
@@ -207,9 +209,8 @@ Options:
 ${Object.entries(flags)
   .map(([name, flag]) => {
     const spelled = `--${name}${flag.arg ? ` <${flag.arg}>` : ""}`;
-    const about = [flag.values?.join("|"), flag.range && within(flag.range), flag.help]
-      .filter(Boolean)
-      .join(": ");
+    const takes = [flag.values?.join("|"), flag.range && within(flag.range)].filter(Boolean);
+    const about = [takes.join(" or "), flag.help].filter(Boolean).join(": ");
     const notes = [
       flag.default && `default: ${flag.default}`,
       flag.required && "required",
@@ -280,13 +281,16 @@ for (const [name, flag] of Object.entries(flags)) {
     if (flag.required) usage(`No --${name} given`);
     continue;
   }
-  if (flag.values && !flag.values.includes(String(value))) {
-    usage(`--${name} must be one of ${flag.values.join(", ")}`);
-  }
   // Number("") is 0.
   const n = Number(value || NaN);
-  if (flag.range && !(n >= flag.range[0] && n <= flag.range[1])) {
-    usage(`--${name} must be a number ${within(flag.range)}`);
+  const named = flag.values?.includes(String(value));
+  const ranged = flag.range && n >= flag.range[0] && n <= flag.range[1];
+  if ((flag.values || flag.range) && !named && !ranged) {
+    const takes = [
+      flag.values && `one of ${flag.values.join(", ")}`,
+      flag.range && `a number ${within(flag.range)}`,
+    ];
+    usage(`--${name} must be ${takes.filter(Boolean).join(" or ")}`);
   }
   if (flag.only && values[flag.only[0]] !== flag.only[1]) {
     usage(`--${name} goes only with --${flag.only[0]} ${flag.only[1]}`);

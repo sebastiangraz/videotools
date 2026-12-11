@@ -83,6 +83,8 @@ export const RANGES = {
   fps: [1, 30],
   width: [100, 800],
   quality: [0, 100],
+  // Mark's percentage of its medium size.
+  size: [25, 400],
 } as const;
 
 export function formatById(id: FormatId): Format {

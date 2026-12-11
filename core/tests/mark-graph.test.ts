@@ -184,6 +184,21 @@ describe("watermarkLayout sizes", () => {
       expect((l.gap - l.margin) % 2).toBe(0);
     },
   );
+
+  it("sizes a percentage of medium between the sizes either side, and past the ends sets it in as the end one", () => {
+    const bounds = { width: 300, height: 80 };
+    const [least, small, between, medium, large, most] = [25, 66, 83, 100, 200, 400].map((size) =>
+      watermarkLayout(UHD, bounds, size),
+    );
+    expect(between.LW).toBeGreaterThan(small.LW);
+    expect(between.LW).toBeLessThan(medium.LW);
+    expect(between.gap).toBeLessThan(small.gap);
+    expect(between.gap).toBeGreaterThan(medium.gap);
+    expect(least.LW).toBeLessThan(small.LW);
+    expect(least.gap).toBe(small.gap);
+    expect(most.LW).toBeGreaterThan(large.LW);
+    expect(most.gap).toBe(large.gap);
+  });
 });
 
 describe("watermarkLayout positions", () => {
@@ -295,6 +310,17 @@ describe("watermarkGraph", () => {
     for (const style of MARK_STYLES) {
       const graph = watermarkGraph(video, logo, { style, size: "small" });
       expect(graph).toContain(`scale=${l.LW}:${l.LH}:`);
+    }
+  });
+
+  it("draws a size's percentage of medium as that size", () => {
+    for (const size of Object.keys(MARK_SIZES) as (keyof typeof MARK_SIZES)[]) {
+      const percent = Math.round(MARK_SIZES[size].scale * 100);
+      for (const style of MARK_STYLES) {
+        expect(watermarkGraph(video, logo, { style, size: percent })).toBe(
+          watermarkGraph(video, logo, { style, size }),
+        );
+      }
     }
   });
 

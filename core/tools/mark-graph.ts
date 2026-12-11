@@ -4,12 +4,11 @@ import { fixedRig, type MarkLight } from "./mark-light.js";
 import {
   MARK,
   MARK_POSITIONS,
-  MARK_SIZES,
+  markSizeSpec,
   markStays,
   type AmbientGlow,
   type MarkPosition,
   type MarkSize,
-  type MarkSizeSpec,
   type MarkStyle,
   type MarkTuning,
   type MarkView,
@@ -51,7 +50,7 @@ const MERGE_GBR = "mergeplanes=map0s=0:map0p=0:map1s=1:map1p=0:map2s=2:map2p=0:f
 export function watermarkLayout(
   video: { width: number; height: number },
   bounds: { width: number; height: number },
-  size: MarkSize = "medium",
+  size: MarkSize | number = "medium",
   position: MarkPosition = "bottom-right",
 ): {
   VW: number;
@@ -67,7 +66,7 @@ export function watermarkLayout(
   // the patches must line up exactly.
   const VW = floorEven(video.width);
   const VH = floorEven(video.height);
-  const { scale, gap: gapScale, uncapped }: MarkSizeSpec = MARK_SIZES[size];
+  const { scale, gap: gapScale, uncapped } = markSizeSpec(size);
   const mediumUnit = Math.sqrt(VW * VH);
   const unit = mediumUnit * scale;
 
@@ -142,7 +141,7 @@ export function watermarkGraph(
     bounds?: Bounds;
     base?: "yuv420p" | "rgba";
     pad?: string;
-    size?: MarkSize;
+    size?: MarkSize | number;
     position?: MarkPosition;
     view?: MarkView;
     route?: MarkPosition[];
@@ -179,7 +178,7 @@ export function watermarkGraph(
     rotating
       ? `,format=gbrap[whole];${pad}crop=2:2,format=gbrap,geq=r=255:g=255:b=255:a='255*if(between(T,${fade},${video.duration - fade}),clip(min(${lap},${period}-${lap})/${fade},0,1),1)',scale=${w}:${h}:flags=neighbor[clock];[clock][whole]blend=all_mode=multiply`
       : "";
-  const shorter = Math.min(VW, VH) * MARK_SIZES[size].scale;
+  const shorter = Math.min(VW, VH) * markSizeSpec(size).scale;
   const trimmed = bounds.width < logo.width || bounds.height < logo.height;
   const trim = trimmed ? `,crop=${bounds.width}:${bounds.height}:${bounds.x}:${bounds.y}` : "";
 
@@ -251,7 +250,7 @@ export function watermarkGraph(
   const [SW, SH] = [LW + 2 * S, LH + 2 * S];
   // One erosion pass per px, sized off the frame so a hairline stays one. A
   // fractional part blends in one more pass: an antialiased sub-pixel line.
-  const rimWidth = Math.max(1, Math.round(Math.min(VW, VH) / HD_HEIGHT)) * MARK_SIZES[size].rim;
+  const rimWidth = Math.max(1, Math.round(Math.min(VW, VH) / HD_HEIGHT)) * markSizeSpec(size).rim;
   const rimPx = Math.floor(rimWidth + 1e-6);
   const rimPart = rimWidth - rimPx;
   const erode = (passes: number) => Array<string>(passes).fill("erosion").join(",");
