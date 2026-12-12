@@ -280,7 +280,7 @@ export function watermarkGraph(
     // The rounded wall's steepest slope reads ±MID.
     const lightScale =
       (MID * Math.hypot(wall, soft) * SS * Math.sqrt(2 * Math.PI)) / (8 * 100 * FULL);
-    const [lx, ly] = towards(M.lightAngle);
+    const [lx, ly] = towards(M.debossLightAngle);
     const sampleAt = (c: "X" | "Y", along: number, last: number) =>
       `geq=lum='round(clip(${c}-p(X,Y)*${((bend * slope * SS * along) / FULL).toPrecision(6)},0,${last}))'`;
     const [sharp, shade, tint] = [M.debossSharp, 1 - M.debossShade, M.debossTint];
@@ -299,7 +299,7 @@ export function watermarkGraph(
       `[m4][around]blend=all_expr='A*(1-B/${FULL})*${M.debossOcclusion}'[occlusion]`,
       // Floor shade and occlusion, screened.
       `[h2][occlusion]blend=all_expr='${FULL}-(${FULL}-(${FULL}-A)*${shade.toFixed(3)})*(1-B/${FULL})'[dim]`,
-      `[h1]convolution=0m='${lightKernel(M.lightAngle)}':0rdiv=${lightScale.toPrecision(6)}:0bias=${MID},lut=c0='st(0,(val-${MID})*${(M.debossGain / MID).toPrecision(6)});${MID}+${MID}*ld(0)/sqrt(1+ld(0)*ld(0))',split[lit1][lit2]`,
+      `[h1]convolution=0m='${lightKernel(M.debossLightAngle)}':0rdiv=${lightScale.toPrecision(6)}:0bias=${MID},lut=c0='st(0,(val-${MID})*${(M.debossGain / MID).toPrecision(6)});${MID}+${MID}*ld(0)/sqrt(1+ld(0)*ld(0))',split[lit1][lit2]`,
       `[lit1]lut=c0='clip(val-${MID},0,${MID})*${((M.debossHighlight * FULL) / MID).toPrecision(6)}',${toLayer}[lift]`,
       // The shadow screened with the dimming.
       `[lit2][dim]blend=all_expr='${FULL}-(${FULL}-clip(${MID}-A,0,${MID})*${((M.debossShadow * FULL) / MID).toPrecision(6)})*(1-B/${FULL})',${toLayer}[sink]`,

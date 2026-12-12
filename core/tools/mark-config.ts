@@ -94,6 +94,9 @@ export const MARK = {
   // Blur style logo pixel opacity over the frost.
   blurLogoOpacity: 0.05,
 
+  // Deboss light direction in degrees clockwise from the top, apart from the
+  // glass's.
+  debossLightAngle: 13,
   // Deboss shape blur fraction of the width and height minimum: how soft the
   // whole stamp is, its sharp step and the floor's occlusion included.
   debossShapeRatio: 0.0004,
@@ -228,5 +231,6 @@ export const MARK_TUNING = {
   coreGain: [1, 40],
   thinRefract: [0, 1],
   lightAngle: [-180, 180],
+  debossLightAngle: [-180, 180],
 } satisfies Partial<Record<keyof typeof MARK, [number, number]>>;
 export type MarkTuning = Partial<Record<keyof typeof MARK_TUNING, number>>;

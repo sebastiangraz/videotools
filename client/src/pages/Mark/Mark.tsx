@@ -71,6 +71,7 @@ const TUNED: MarkTuning = {
   coreGain: MARK.coreGain,
   thinRefract: MARK.thinRefract,
   lightAngle: MARK.lightAngle,
+  debossLightAngle: MARK.debossLightAngle,
 };
 const TUNING_KNOBS = (
   [
@@ -78,6 +79,7 @@ const TUNING_KNOBS = (
     { key: "thinRefract", label: "Thin refract", step: 0.01 },
     // All the way round, pointing where the light comes from.
     { key: "lightAngle", label: "Light angle", step: 1, unit: "°", sweep: 360 },
+    { key: "debossLightAngle", label: "Deboss light angle", step: 1, unit: "°", sweep: 360 },
   ] as const
 ).map(({ key, ...knob }) => {
   const [min, max] = MARK_TUNING[key];

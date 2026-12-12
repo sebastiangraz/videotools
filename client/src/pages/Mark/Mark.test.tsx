@@ -240,6 +240,7 @@ describe("Mark", () => {
       coreGain: MARK.coreGain,
       thinRefract: MARK.thinRefract,
       lightAngle: MARK.lightAngle,
+      debossLightAngle: MARK.debossLightAngle,
     };
     expect(tuning(0)).toEqual(tuned);
 
