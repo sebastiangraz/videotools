@@ -115,9 +115,10 @@ export const MARK = {
   // Deboss occlusion opacity, in a groove too narrow for any floor.
   debossOcclusion: 0.18,
   // Deboss colour of the light its highlight adds and its shadow takes away:
-  // white at 0 (plus-lighter, plus-darker), the backdrop's own at 1, which
-  // brightens and darkens it in proportion, keeping its hue.
-  debossTint: 0.2,
+  // white at 0 (plus-lighter, plus-darker); at 1 the backdrop screened with
+  // itself, its own colour where it is dark and white where it is light, so a
+  // dark backdrop keeps a dim light in its hue and a light one a deep shadow.
+  debossTint: 1,
   // Deboss downward slope share of the full depth.
   debossSlope: 0.37,
   // Deboss light gain on the slope: more saturates more of the wall and lifts
@@ -128,7 +129,7 @@ export const MARK = {
   // Deboss shadow opacity where the wall faces straight away from the light.
   debossShadow: 0.66,
   // Deboss highlight opacity where the wall faces straight into the light.
-  debossHighlight: 0.58,
+  debossHighlight: 0.5,
 
   // Rotation seconds at each position, fades included, at least: the clip
   // divides into equal stays.

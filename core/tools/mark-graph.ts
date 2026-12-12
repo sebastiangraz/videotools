@@ -260,8 +260,9 @@ export function watermarkGraph(
   // lit off the depth's slope towards the light, falling off like a surface's
   // light, as t/√(1+t²) of slope × gain: steep walls saturate, gentle slopes
   // still show. The floor is shaded and occluded where it meets the walls, most
-  // in grooves and corners. The light adds and the dark takes away debossTint
-  // of the backdrop's own colour (plus-lighter, plus-darker). The backdrop
+  // in grooves and corners. The light adds and the dark takes away a colour
+  // from white to the backdrop screened with itself (plus-lighter, plus-darker
+  // in its own colour where it is dark, white where it is light). The backdrop
   // bends in as if seen from the light, moving towards it with the slope's
   // depth, which stretches it over the lit walls. At 2×, as the lens; the maps
   // are once only.
@@ -306,7 +307,7 @@ export function watermarkGraph(
       `[w3]${sampleAt("Y", ly, DH2 - 1)}[mapy]`,
       `[src2][mapx][mapy]remap,scale=${DW}:${DH}:flags=bicubic,split[bent][tinted]`,
       // Built-in blends only: an expression per pixel would cost more than the rest.
-      `[tinted]lutrgb=${each(`val*${tint}+${(255 * (1 - tint)).toFixed(1)}`)},split[c1][c2]`,
+      `[tinted]lutrgb=${each(`255-(255-val)*(255-val)*${(tint / 255).toPrecision(6)}`)},split[c1][c2]`,
       `[c1][lift]blend=all_mode=multiply[light]`,
       `[c2][sink]blend=all_mode=multiply[dark]`,
       `[bent][light]blend=all_mode=addition[lifted]`,
