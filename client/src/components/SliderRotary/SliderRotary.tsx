@@ -13,7 +13,6 @@ import styles from "./SliderRotary.module.css";
 
 const KNOB_STYLE: CSSProperties = { insetInlineStart: "50%" };
 
-const SWEEP = 270;
 const DRAG_RANGE = 4; // Knob widths per full sweep, so bigger dials turn finer.
 const PIP_REACH = 6;
 const WHEEL_NOTCH = 100; // Pixels per wheel step, as Chrome reports one notch at 3 lines.
@@ -34,6 +33,7 @@ export const SliderRotary = ({
   pipActiveStyle = "default",
   pipClickable = false,
   wheelSteps = pipCount >= 5 ? pipCount - 1 : 20,
+  sweep = 270,
 }: {
   label: ReactNode;
   value: number;
@@ -50,6 +50,8 @@ export const SliderRotary = ({
   pipClickable?: boolean;
   /** Wheel notches per full sweep. Defaults to landing on each pip, or twentieths with under 5 pips. */
   wheelSteps?: number;
+  /** Degrees turned from min to max, centred on the top: 360 points the dial at its angle. */
+  sweep?: number;
 }) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const hitAreaRef = useRef<HTMLSpanElement>(null);
@@ -129,7 +131,7 @@ export const SliderRotary = ({
     if (rect) {
       const x = clientX - rect.left - rect.width / 2;
       const angle = Math.atan2(x, rect.top + rect.height / 2 - clientY);
-      next = (angle * 180) / Math.PI / SWEEP + 0.5;
+      next = (angle * 180) / Math.PI / sweep + 0.5;
       // In the gap below the dial, hold the end the value is nearer.
       if (next < 0 || next > 1) next = Math.round(fill);
     }
@@ -153,7 +155,7 @@ export const SliderRotary = ({
         ref={dialRef}
         className={styles.dial}
         data-part="dial"
-        style={{ "--angle": `${(fill - 0.5) * SWEEP}deg`, "--size": size } as CSSProperties}
+        style={{ "--angle": `${(fill - 0.5) * sweep}deg`, "--size": size } as CSSProperties}
       >
         <svg className={styles.marks} aria-hidden="true">
           {showArc && (
@@ -162,8 +164,8 @@ export const SliderRotary = ({
               cx="50%"
               cy="50%"
               pathLength={360}
-              strokeDasharray={`${(end - start) * SWEEP} 360`}
-              style={{ rotate: `${(start - 0.5) * SWEEP - 90}deg` }}
+              strokeDasharray={`${(end - start) * sweep} 360`}
+              style={{ rotate: `${(start - 0.5) * sweep - 90}deg` }}
             />
           )}
           {Array.from({ length: pipCount }, (_, i) => {
@@ -176,9 +178,9 @@ export const SliderRotary = ({
               pipActiveStyle === "single"
                 ? i === Math.round(fill * (pipCount - 1)) &&
                   // Sparse pips sit far apart, so only light one the indicator is near.
-                  (pipCount >= 4 || Math.abs(fill - pos) * SWEEP <= PIP_REACH)
+                  (pipCount >= 4 || Math.abs(fill - pos) * sweep <= PIP_REACH)
                 : inRange && !eaten;
-            const rotate = { rotate: `${(pos - 0.5) * SWEEP}deg` };
+            const rotate = { rotate: `${(pos - 0.5) * sweep}deg` };
             return (
               <Fragment key={i}>
                 {pipClickable && (

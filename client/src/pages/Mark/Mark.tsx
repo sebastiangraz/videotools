@@ -17,8 +17,10 @@ import { aspectRatioOf, cliCommand, cx, formatClock, toList } from "@src/helpers
 import {
   MARK,
   MARK_POSITIONS,
+  MARK_SIZE_RANGE,
   MARK_TUNING,
   POSITIONS,
+  markPercent,
   shuffleRoute,
   type MarkPosition,
   type MarkSize,
@@ -45,10 +47,17 @@ const SIZE_OPTIONS: { value: MarkSize; label: string }[] = [
   { value: "large", label: "Large" },
 ];
 
+const SIZE_FIELD = {
+  label: "Custom size",
+  range: MARK_SIZE_RANGE,
+  format: { style: "unit", unit: "percent", maximumFractionDigits: 0 },
+} as const;
+
 const STYLE_OPTIONS: { value: MarkStyle; label: string }[] = [
   { value: "plain", label: "Plain" },
   { value: "glass", label: "Glass" },
   { value: "blur", label: "Blur" },
+  { value: "deboss", label: "Deboss" },
 ];
 
 const DEBUG_VIEWS: { value: Exclude<MarkView, "render">; label: string }[] = [
@@ -58,15 +67,23 @@ const DEBUG_VIEWS: { value: Exclude<MarkView, "render">; label: string }[] = [
   { value: "rim", label: "Rim only" },
 ];
 
-const TUNED: MarkTuning = { coreGain: MARK.coreGain, thinRefract: MARK.thinRefract };
+const TUNED: MarkTuning = {
+  coreGain: MARK.coreGain,
+  thinRefract: MARK.thinRefract,
+  lightAngle: MARK.lightAngle,
+  debossLightAngle: MARK.debossLightAngle,
+};
 const TUNING_KNOBS = (
   [
     { key: "coreGain", label: "Core gain", step: 1 },
     { key: "thinRefract", label: "Thin refract", step: 0.01 },
+    // All the way round, pointing where the light comes from.
+    { key: "lightAngle", label: "Light angle", step: 1, unit: "°", sweep: 360 },
+    { key: "debossLightAngle", label: "Deboss light angle", step: 1, unit: "°", sweep: 360 },
   ] as const
 ).map(({ key, ...knob }) => {
   const [min, max] = MARK_TUNING[key];
-  return { key, ...knob, min, max };
+  return { key, unit: "", ...knob, min, max };
 });
 
 export const Mark = () => {
@@ -76,7 +93,7 @@ export const Mark = () => {
   const formatBlocker = useFormatBlocker(source.file, { stills: true }, source.nonSquare);
   const [watermark, setWatermark] = useState<File | null>(null);
   const [styleMode, setStyleMode] = useState<MarkStyle>("glass");
-  const [pickedSize, setPickedSize] = useState<Exclude<MarkSize, "dev">>("medium");
+  const [size, setSize] = useState<MarkSize | number>("medium");
   const [position, setPosition] = useState<MarkPosition>("bottom-right");
   // Reshuffled for each export.
   const [shuffle, setShuffle] = useState<MarkPosition[] | null>(null);
@@ -84,16 +101,9 @@ export const Mark = () => {
   const [previewZoomed, setPreviewZoomed] = useState(false);
   const debug = useDebugMode();
   const [debugView, setDebugView] = useState<MarkView>("render");
-  const [devSize, setDevSize] = useState(false);
-  const size: MarkSize = debug && devSize ? "dev" : pickedSize;
   const [tuning, setTuning] = useState(TUNED);
   const setTuneValue = (key: keyof MarkTuning, value: number) =>
     setTuning((tuned) => ({ ...tuned, [key]: value }));
-  const pickSize = (picked: MarkSize) => {
-    if (picked === "dev") return;
-    setPickedSize(picked);
-    setDevSize(false);
-  };
 
   const preview = useMarkPreview(
     source.file && hasFrames(source.file) ? source.file : null,
@@ -182,7 +192,7 @@ export const Mark = () => {
       command={cliCommand(TOOL.value, toList(source.file), {
         logo: watermark?.name,
         position,
-        size: pickedSize,
+        size,
         style: styleMode,
         shuffle: shuffling,
         quality,
@@ -278,29 +288,18 @@ export const Mark = () => {
                 </label>
               </div>
             ))}
-            <div className={form.switchRow}>
-              <Switch
-                id="markDebug-devSize"
-                checked={devSize}
-                onCheckedChange={setDevSize}
-                disabled={false}
-              />
-              <label htmlFor="markDebug-devSize" className={form.label}>
-                Dev size
-              </label>
-            </div>
             <div className={styles.rotaryRow}>
-              {TUNING_KNOBS.map(({ key, label, ...range }) => (
+              {TUNING_KNOBS.map(({ key, label, unit, ...range }) => (
                 <div key={key} onDoubleClick={() => setTuneValue(key, TUNED[key])}>
                   <SliderRotary
-                    label={`${label} ${tuning[key]}`}
+                    label={`${label} ${tuning[key]}${unit}`}
                     value={tuning[key]}
                     onValueChange={(value) => setTuneValue(key, value)}
                     {...range}
                     disabled={false}
                     showArc={false}
                     pipCount={0}
-                    wheelSteps={Math.round(range.max / range.step)}
+                    wheelSteps={Math.round((range.max - range.min) / range.step)}
                   />
                 </div>
               ))}
@@ -318,7 +317,12 @@ export const Mark = () => {
               labelledBy="markSize"
               options={SIZE_OPTIONS}
               value={size}
-              onValueChange={pickSize}
+              onValueChange={setSize}
+              field={{
+                ...SIZE_FIELD,
+                value: markPercent(size),
+                onValueChange: setSize,
+              }}
               disabled={run.busy}
             />
           </div>

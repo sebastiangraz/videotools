@@ -185,6 +185,28 @@
 .markSize {
   grid-area: 1 / 1 / span 2;
 }
+
+@supports (anchor-name: --size) {
+  .markSize > [role="group"] {
+    grid-template-columns: repeat(3, 1fr) auto;
+
+    & > div {
+      width: 7.5ch;
+      padding: 0 1.5ch;
+    }
+
+    & > [data-pressed] {
+      anchor-name: --size;
+    }
+
+    & > span:last-child {
+      position-anchor: --size;
+      inset: anchor(inside);
+      translate: none;
+      transition-property: inset;
+    }
+  }
+}
 .markStyle {
   grid-area: 4 / 1 / span 2;
 }

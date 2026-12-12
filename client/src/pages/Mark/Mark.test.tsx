@@ -84,6 +84,7 @@ describe("Mark", () => {
     expect(screen.getByRole("button", { name: /glass/i })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: /plain/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /blur/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /deboss/i })).toBeInTheDocument();
   });
 
   it("takes a photo as the mark source and previews it off its decoded frame", async () => {
@@ -235,7 +236,12 @@ describe("Mark", () => {
     await pickSource(user, file("clip.mp4", "video/mp4"));
     await pickLogo(user);
     await waitFor(() => expect(renderMock).toHaveBeenCalledTimes(1));
-    const tuned = { coreGain: MARK.coreGain, thinRefract: MARK.thinRefract };
+    const tuned = {
+      coreGain: MARK.coreGain,
+      thinRefract: MARK.thinRefract,
+      lightAngle: MARK.lightAngle,
+      debossLightAngle: MARK.debossLightAngle,
+    };
     expect(tuning(0)).toEqual(tuned);
 
     await user.click(document.body);
@@ -391,6 +397,37 @@ describe("Mark", () => {
       quality: 100,
       tuning: null,
     });
+  });
+
+  it("takes a size as a percentage, showing the size picked as its own, and previews, exports and shows the number", async () => {
+    const user = userEvent.setup();
+    stubVideo();
+    stubEngine();
+    const lastPreview = () => previewed(vi.mocked(runEngine).mock.calls.length - 1);
+
+    await renderApp("/mark");
+    await showCommandLine(user);
+    await pickSource(user, file("clip.mp4", "video/mp4"));
+    await pickLogo(user);
+    const field = screen.getByRole("textbox", { name: /custom size/i });
+    expect(field).toHaveValue("20%");
+    await user.click(screen.getByRole("button", { name: /small/i }));
+    expect(field).toHaveValue("10%");
+
+    // Focus selects the field's text, so typing replaces it
+    await user.click(field);
+    await user.keyboard("50");
+    expect(screen.getByRole("button", { name: /small/i })).toHaveAttribute("aria-pressed", "false");
+    await waitFor(() => expect(lastPreview()).toMatchObject({ size: 50 }));
+    expect(
+      screen.getByText(
+        'npx @videotools/cli MARK "clip.mp4" --logo "logo.png" --position bottom-right --size 50 --style glass --quality 100',
+      ),
+    ).toBeInTheDocument();
+
+    await user.click(markButton());
+    const { options } = await engineRun();
+    expect(options).toMatchObject({ size: 50 });
   });
 
   it("names a verbose download after the watermark too, leaving out an unshuffled route", async () => {

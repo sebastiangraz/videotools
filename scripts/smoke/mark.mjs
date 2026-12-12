@@ -15,13 +15,14 @@ const MAX_CANVAS = { width: 1920, height: 1200 };
 const SCALES = [6, 3];
 const SIZES = SCALES.map((scale) => {
   const size = `smoke${scale}`;
-  MARK_SIZES[size] = { ...MARK_SIZES.dev, scale, uncapped: true };
+  MARK_SIZES[size] = { ...MARK_SIZES.large, scale, uncapped: true };
   return size;
 });
 const LOGO_SECONDS = 2;
 // Each grid's options per slot, one grid per subfolder; a logo's looks share its seconds.
 const MARK_LOOKS = {
   glass: SIZES.map((size) => ({ size })),
+  deboss: SIZES.map((size) => ({ size, style: "deboss" })),
   debug: ["clear", "rim"].map((view) => ({ size: SIZES[0], view })),
   depthmap: SIZES.map((size) => ({ size, view: "displacement" })),
 };
@@ -71,7 +72,7 @@ export function lightGrid({ assets, ...suite }) {
     name: "light",
     videos: videos(LIGHT_VIDEOS),
     vectors: vectors.slice(0, 1),
-    looks: [{ size: "dev" }],
+    looks: [{ size: 60 }],
   });
 }
 
