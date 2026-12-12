@@ -99,7 +99,7 @@ export const MARK = {
   debossLightAngle: 13,
   // Deboss shape blur fraction of the width and height minimum: how soft the
   // whole stamp is, its sharp step and the floor's occlusion included.
-  debossShapeRatio: 0.0004,
+  debossShapeRatio: 0.0006,
   // Deboss wall share that steps sharply down at the logo's edge; the rest
   // rounds down over debossWallRatio.
   debossSharp: 0.4,
@@ -126,9 +126,9 @@ export const MARK = {
   debossSlope: 0.7,
   // Deboss light gain on the slope: more saturates more of the wall and lifts
   // the downward slope.
-  debossGain: 1.12,
+  debossGain: 1,
   // Deboss floor brightness multiplier.
-  debossShade: 0.96,
+  debossShade: 0.95,
   // Deboss shadow opacity where the wall faces straight away from the light.
   debossShadow: 0.66,
   // Deboss highlight opacity where the wall faces straight into the light.
