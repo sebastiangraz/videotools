@@ -158,8 +158,12 @@ export const MARK = {
   // Metal reflection blur fraction of the logo width and height minimum, at
   // roughness 1.
   metalBlurRatio: 0.1, // 0.1
-  // Metal share of the backdrop's colour it takes on, from grey at 0.
-  metalAmbience: 0.56,
+  // Metal share of the backdrop's colour it takes on at its edges, from grey
+  // at 0.
+  metalAmbience: 0.96,
+  // Metal ambience blur fraction of the logo width and height minimum: how far
+  // in from the edges it takes on colour, grey beyond.
+  metalAmbienceRatio: 0.1,
   // Metal sky opacity where it mirrors the light, the sky darkening from
   // there down to the horizon.
   metalSky: 0.9,

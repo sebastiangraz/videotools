@@ -416,7 +416,9 @@ export function watermarkGraph(
   // ground, the horizon between them where the mirrored view is side-on to the
   // light, so further down the sides that face it. The ground is the backdrop
   // out along the mirrored view, furthest at the horizon and back at the foot,
-  // blurred by the roughness and of its colour by the ambience. Hard lit over
+  // blurred by the roughness, grey but for the ambience's share of its colour
+  // in from the edges: the logo blurred and inverted, full at the edge (the
+  // blur's half) and none deep inside. Hard lit over
   // that: dark at the horizon, the sky brightening towards the light and the
   // ground easing back to the backdrop down the side, and a highlight where it
   // mirrors the light, narrow at roughness 0, spread and gone by 1. Occluded
@@ -453,22 +455,26 @@ export function watermarkGraph(
     const [ox, oy] = [lx, ly].map(
       (l) => room - Math.max(-room, Math.min(room, Math.round(occlusion * hc * l))),
     );
+    const tint = side * M.metalAmbienceRatio * SS;
     return [
       `${pad}${open},split[base][src]`,
-      `[src]crop=${CW}:${CH}:${CX}:${CY},${toRgb}format=gbrp,gblur=sigma=${(side * M.metalBlurRatio * rough).toFixed(2)}:steps=2,colorchannelmixer=${saturation(M.metalAmbience)},scale=${CW2}:${CH2}:flags=bicubic[cell2]`,
-      `[1:v]format=rgba${trim},${lensMask(4)}`,
+      `[src]crop=${CW}:${CH}:${CX}:${CY},${toRgb}format=gbrp,gblur=sigma=${(side * M.metalBlurRatio * rough).toFixed(2)}:steps=2,scale=${CW2}:${CH2}:flags=bicubic[cell2]`,
+      `[1:v]format=rgba${trim},${lensMask(5)}`,
       ...heightfield(",split[h1][h2]", 3),
       `${lensSlope("x", 1, "h1", unit, M.metalThin)},split=3[nx1][nx2][nx3]`,
       `${lensSlope("y", 2, "h2", unit, M.metalThin)},split=3[ny1][ny2][ny3]`,
       `[nx1][ny1]${across},${sampleAt("x", reach)}[mapx]`,
       `[ny2][nx2]${across},${sampleAt("y", reach)}[mapy]`,
-      `[cell2][mapx][mapy]remap[mirror]`,
+      `[cell2][mapx][mapy]remap,split[mirror][colour]`,
+      `[mk5]gblur=sigma=${tint.toFixed(2)}:steps=2,${box2},lut=c0='min(2*(${FULL}-val),${FULL})*${M.metalAmbience}',format=gray,format=gbrp[tint]`,
+      `[mirror]colorchannelmixer=${saturation(0)}[grey]`,
+      `[grey][colour][tint]maskedmerge[tinted]`,
       `[mk4]gblur=sigma=${occlusion.toFixed(2)}:steps=2,crop=${BW2}:${BH2}:${ox}:${oy},lut=c0='${FULL}-val'[around]`,
       `[around][k3]blend=all_mode=multiply[occluded]`,
       `[nx3][ny3]blend=all_expr='${shade}'[lit]`,
       `[lit][occluded]blend=all_expr='clip(A-B*${((M.metalOcclusion * MID) / FULL).toPrecision(6)},0,${FULL})',format=gray,noise=alls=${Math.round(M.metalGrain * rough)}:allf=u,format=gbrp[shade]`,
       // The second input decides: multiplied under half, screened over it.
-      `[mirror][shade]blend=all_mode=hardlight,format=gbrap[metal]`,
+      `[tinted][shade]blend=all_mode=hardlight,format=gbrap[metal]`,
       `[mk3]${box2}[shape]`,
       `[metal][shape]alphamerge,scale=${BW}:${BH}:flags=bicubic${fading(BW, BH)}${fromRgb}[cell]`,
       `[base][cell]${onto(corner(G))}[out]`,
