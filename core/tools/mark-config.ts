@@ -143,11 +143,11 @@ export const MARK = {
   metalLightHeight: 30,
   // Metal roughness from chrome at 0 to sandblasted at 1: it blurs the
   // reflection, spreads and dims the highlight and adds grain.
-  metalRoughness: 0.2, // 0.2
+  metalRoughness: 0.9, // 0.2
   // Metal depth: the glass's slope, 1 at its steepest, times this is the
   // tangent of the surface's tilt, so more rounds the strokes further in from
   // their edges and stands the edges up.
-  metalDepth: 3, // 3
+  metalDepth: 3.5, // 3
   // Metal depth multiplier on a stroke too thin for a bevel (coreGain), whose
   // blurs barely rise.
   metalThin: 1, // 1
@@ -166,6 +166,12 @@ export const MARK = {
   // Metal darkening at the horizon, easing down the ground to none at the
   // edge's foot, where it mirrors the backdrop beside it.
   metalGround: 0.6, // 0.6
+  // Metal occlusion blur fraction of the logo width and height minimum: how
+  // far in from the edges it darkens, moved that far towards the light so the
+  // far side darkens most.
+  metalOcclusionRatio: 0.04,
+  // Metal occlusion opacity at the edge.
+  metalOcclusion: 0.5,
   // Metal highlight opacity at roughness 0, fading out by 1.
   metalShine: 1, // 1
   // Metal highlight sharpness at roughness 0, easing to 1 by roughness 1.

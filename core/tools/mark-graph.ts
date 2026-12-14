@@ -419,8 +419,10 @@ export function watermarkGraph(
   // blurred by the roughness and of its colour by the ambience. Hard lit over
   // that: dark at the horizon, the sky brightening towards the light and the
   // ground easing back to the backdrop down the side, and a highlight where it
-  // mirrors the light, narrow at roughness 0, spread and gone by 1. Grain by
-  // the roughness. The maps are once only.
+  // mirrors the light, narrow at roughness 0, spread and gone by 1. Occluded
+  // in from its edges, the logo blurred, moved towards the light and inverted:
+  // most on the far side, none on a stroke too thin for a bevel (coreGain),
+  // which it would fill. Grain by the roughness. The maps are once only.
   if (style === "metal" && view === "render") {
     const side = Math.min(LW, LH);
     const rough = M.metalRoughness;
@@ -444,17 +446,27 @@ export function watermarkGraph(
     const studio = `if(gte(ld(1),0),${sky + ground}*ld(1)-${ground},-${ground}*pow(1-clip(-ld(1)/${hs.toFixed(4)},0,1),2))`;
     const specular = `${(M.metalShine * (1 - rough)).toFixed(3)}*pow(max(0,ld(1)),${(M.metalGloss ** (1 - rough)).toFixed(2)})`;
     const shade = `${facet};${MID}+${unit}*clip(${specular}+${studio},-1,1)`;
+    // The occlusion's blur, moved towards the light by its share across the
+    // frame (cos of its height), kept within the cell.
+    const occlusion = side * M.metalOcclusionRatio * SS;
+    const room = P2 - G * SS;
+    const [ox, oy] = [lx, ly].map(
+      (l) => room - Math.max(-room, Math.min(room, Math.round(occlusion * hc * l))),
+    );
     return [
       `${pad}${open},split[base][src]`,
       `[src]crop=${CW}:${CH}:${CX}:${CY},${toRgb}format=gbrp,gblur=sigma=${(side * M.metalBlurRatio * rough).toFixed(2)}:steps=2,colorchannelmixer=${saturation(M.metalAmbience)},scale=${CW2}:${CH2}:flags=bicubic[cell2]`,
-      `[1:v]format=rgba${trim},${lensMask(3)}`,
-      ...heightfield(",split[h1][h2]", 2),
+      `[1:v]format=rgba${trim},${lensMask(4)}`,
+      ...heightfield(",split[h1][h2]", 3),
       `${lensSlope("x", 1, "h1", unit, M.metalThin)},split=3[nx1][nx2][nx3]`,
       `${lensSlope("y", 2, "h2", unit, M.metalThin)},split=3[ny1][ny2][ny3]`,
       `[nx1][ny1]${across},${sampleAt("x", reach)}[mapx]`,
       `[ny2][nx2]${across},${sampleAt("y", reach)}[mapy]`,
       `[cell2][mapx][mapy]remap[mirror]`,
-      `[nx3][ny3]blend=all_expr='${shade}',format=gray,noise=alls=${Math.round(M.metalGrain * rough)}:allf=u,format=gbrp[shade]`,
+      `[mk4]gblur=sigma=${occlusion.toFixed(2)}:steps=2,crop=${BW2}:${BH2}:${ox}:${oy},lut=c0='${FULL}-val'[around]`,
+      `[around][k3]blend=all_mode=multiply[occluded]`,
+      `[nx3][ny3]blend=all_expr='${shade}'[lit]`,
+      `[lit][occluded]blend=all_expr='clip(A-B*${((M.metalOcclusion * MID) / FULL).toPrecision(6)},0,${FULL})',format=gray,noise=alls=${Math.round(M.metalGrain * rough)}:allf=u,format=gbrp[shade]`,
       // The second input decides: multiplied under half, screened over it.
       `[mirror][shade]blend=all_mode=hardlight,format=gbrap[metal]`,
       `[mk3]${box2}[shape]`,
