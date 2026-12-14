@@ -136,18 +136,18 @@ export const MARK = {
 
   // Metal light direction in degrees clockwise from the top, apart from the
   // glass's.
-  metalLightAngle: -45, // -45
+  metalLightAngle: -13, // -45
   // Metal light height in degrees up from the frame: lower leaves the sky
   // further round the sides facing the light and the ground further up the
   // others.
   metalLightHeight: 30,
   // Metal roughness from chrome at 0 to sandblasted at 1: it blurs the
   // reflection, spreads and dims the highlight and adds grain.
-  metalRoughness: 0.9, // 0.2
+  metalRoughness: 1, // 0.2
   // Metal depth: the glass's slope, 1 at its steepest, times this is the
   // tangent of the surface's tilt, so more rounds the strokes further in from
   // their edges and stands the edges up.
-  metalDepth: 3.5, // 3
+  metalDepth: 3, // 3
   // Metal depth multiplier on a stroke too thin for a bevel (coreGain), whose
   // blurs barely rise.
   metalThin: 1, // 1
@@ -159,10 +159,10 @@ export const MARK = {
   // roughness 1.
   metalBlurRatio: 0.1, // 0.1
   // Metal share of the backdrop's colour it takes on, from grey at 0.
-  metalAmbience: 0.3,
+  metalAmbience: 0.5,
   // Metal sky opacity where it mirrors the light, the sky darkening from
   // there down to the horizon.
-  metalSky: 0.6,
+  metalSky: 0.8,
   // Metal darkening at the horizon, easing down the ground to none at the
   // edge's foot, where it mirrors the backdrop beside it.
   metalGround: 0.6, // 0.6
@@ -171,7 +171,7 @@ export const MARK = {
   // far side darkens most.
   metalOcclusionRatio: 0.04,
   // Metal occlusion opacity at the edge.
-  metalOcclusion: 0.5,
+  metalOcclusion: 0.56,
   // Metal highlight opacity at roughness 0, fading out by 1.
   metalShine: 1, // 1
   // Metal highlight sharpness at roughness 0, easing to 1 by roughness 1.
