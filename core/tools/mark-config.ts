@@ -140,7 +140,7 @@ export const MARK = {
   // Metal light height in degrees up from the frame: lower leaves the sky
   // further round the sides facing the light and the ground further up the
   // others.
-  metalLightHeight: 50,
+  metalLightHeight: 45,
   // Metal roughness from chrome at 0 to sandblasted at 1: it blurs the
   // reflection, spreads and dims the highlight and adds grain.
   metalRoughness: 1, // 0.2
