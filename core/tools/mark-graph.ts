@@ -320,9 +320,9 @@ export function watermarkGraph(
   }
 
   // Metal laid on the frame, chiselled: every facet rises at one slope, the
-  // way the logo's blur rises, so a stroke comes to a sharp ridge down its
-  // middle where the blur turns, and a thick shape flattens out past its
-  // bevel. Each facet reflects the backdrop it faces, blurred by the
+  // way the logo's blur rises, so a stroke comes to a ridge down its middle
+  // where the blur turns, rounded over, and a thick shape flattens out past
+  // its bevel. Each facet reflects the backdrop it faces, blurred by the
   // roughness, and is hard lit by how it faces the light, t, as
   // t·√(1+g²)/√(1+g²t²): from t itself at no gain to black or white at a high
   // one, which the roughness takes down, adding grain. At 2×, as the lens; the
@@ -343,15 +343,16 @@ export function watermarkGraph(
         .map((tap, i) => (tap ? `${tap}*p(X+${(i % 3) - 1},Y+${Math.floor(i / 3) - 1})` : ""))
         .filter(Boolean)
         .join("+");
-    // ld(0), ld(1): the facet's way up, its blur's slope as a unit vector,
-    // fading out where the blur comes within 1/500 of whole, three blurs in.
-    const facet = [
+    // The facet's way up, its blur's slope as a unit vector, fading out where
+    // the blur comes within 1/500 of whole, three blurs in; ±MID in r and g.
+    const way = [
       `st(0,${slope(SOBEL.x)})`,
       `st(1,${slope(SOBEL.y)})`,
-      `st(2,clip((${FULL}-p(X,Y))*${500 / FULL},0,1)/(hypot(ld(0),ld(1))+1))`,
-      `st(0,ld(0)*ld(2))`,
-      `st(1,ld(1)*ld(2));`,
+      `st(2,clip((${FULL}-p(X,Y))*${500 / FULL},0,1)*${MID - 1}/(hypot(ld(0),ld(1))+1))`,
     ].join(";");
+    // Blurred, facets facing apart fade into each other where they meet, a
+    // rounded crest. ld(0), ld(1): the facet's way up, at most a unit vector.
+    const facet = `st(0,(r(X,Y)-${MID})/${MID});st(1,(g(X,Y)-${MID})/${MID});`;
     const sampleAt = (c: "X" | "Y", n: number, last: number) =>
       `${facet}round(clip(${c}-ld(${n})*${(reflect * SS).toFixed(2)},0,${last}))`;
     const lit = `${facet}st(3,${(-lx).toFixed(4)}*ld(0)+${(-ly).toFixed(4)}*ld(1));${MID}+${(MID * M.metalLight * Math.sqrt(1 + gain * gain)).toPrecision(6)}*ld(3)/sqrt(1+${(gain * gain).toPrecision(6)}*ld(3)*ld(3))`;
@@ -359,7 +360,7 @@ export function watermarkGraph(
       `${pad}${open},split[base][src]`,
       `[src]crop=${DW}:${DH}:${corner(R).join(":")},${toRgb}format=gbrp,gblur=sigma=${blur.toFixed(2)}:steps=2,colorchannelmixer=rr=${k}:gg=${k}:bb=${k},scale=${DW2}:${DH2}:flags=bicubic[src2]`,
       `[1:v]format=rgba${trim},scale=${LW2}:${LH2}:flags=lanczos,pad=${DW2}:${DH2}:${R2}:${R2}:color=black@0,format=rgba,alphaextract,format=gray,split[m1][m2]`,
-      `[m1]format=gray16le,gblur=sigma=${(side * M.metalBevelRatio * SS).toFixed(2)}:steps=2,format=gbrp16le,geq=r='${sampleAt("X", 0, DW2 - 1)}':g='${sampleAt("Y", 1, DH2 - 1)}':b='${lit}',extractplanes=r+g+b[mapx][mapy][lit]`,
+      `[m1]format=gray16le,gblur=sigma=${(side * M.metalBevelRatio * SS).toFixed(2)}:steps=2,format=gbrp16le,geq=r='${way};${MID}+ld(0)*ld(2)':g='${way};${MID}+ld(1)*ld(2)':b=${MID},gblur=sigma=${(side * M.metalRidgeRatio * SS).toFixed(2)}:steps=2,geq=r='${sampleAt("X", 0, DW2 - 1)}':g='${sampleAt("Y", 1, DH2 - 1)}':b='${lit}',extractplanes=r+g+b[mapx][mapy][lit]`,
       `[lit]format=gray,scale=${DW}:${DH}:flags=bicubic,noise=alls=${Math.round(M.metalGrain * M.metalRoughness)}:allf=u,format=gbrp[shade]`,
       `[src2][mapx][mapy]remap,scale=${DW}:${DH}:flags=bicubic[mirror]`,
       // The second input decides: multiplied under half, screened over it.

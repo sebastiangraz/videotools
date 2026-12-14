@@ -140,6 +140,10 @@ export const MARK = {
   // facets rise as the blurred logo does, flat past about three blurs in, so
   // a stroke under six blurs wide comes to a ridge down its middle.
   metalBevelRatio: 0.025, // 0.025
+  // Metal ridge blur fraction of the logo width and height minimum: two
+  // facets round into each other where they meet, so no stroke comes to a
+  // knife edge.
+  metalRidgeRatio: 0.02,
   // Metal roughness from chrome at 0 to sandblasted at 1: it blurs the
   // reflection, softens the light and adds grain.
   metalRoughness: 0.1, // 0.2
