@@ -180,6 +180,15 @@ export const MARK = {
   metalOcclusionRatio: 0.016,
   // Metal occlusion opacity at the edge.
   metalOcclusion: 0.6,
+  // Metal drop shadows, laid as layers cast away from the light: each the logo
+  // offset and blurred (σ) by fractions of the logo width and height minimum.
+  metalShadows: [
+    { offsetRatio: 0.1325, blurRatio: 0.135, opacity: 0.28 },
+    { offsetRatio: 0.0658, blurRatio: 0.04, opacity: 0.14 },
+    { offsetRatio: 0.0324, blurRatio: 0.017, opacity: 0.1 },
+    { offsetRatio: 0.0085, blurRatio: 0.006, opacity: 0.24 },
+    { offsetRatio: 0.004, blurRatio: 0.003, opacity: 0.16 },
+  ] as { offsetRatio: number; blurRatio: number; opacity: number }[],
   // Metal highlight opacity at roughness 0, fading out by 1.
   metalShine: 1, // 1
   // Metal highlight sharpness at roughness 0, easing to 1 by roughness 1.

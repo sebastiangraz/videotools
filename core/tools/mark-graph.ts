@@ -425,7 +425,9 @@ export function watermarkGraph(
   // mirrors the light, narrow at roughness 0, spread and gone by 1. Occluded
   // in from its edges, the logo blurred, moved towards the light and inverted:
   // most on the far side, none on a stroke too thin for a bevel (coreGain),
-  // which it would fill. Grain by the roughness. The maps are once only.
+  // which it would fill. Grain by the roughness. Under it the drop shadows,
+  // cast away from the light, black over black, so each screens into the
+  // alpha below as box-shadow layers do. The maps are once only.
   if (style === "metal" && view === "render") {
     const side = Math.min(LW, LH);
     const rough = M.metalRoughness;
@@ -459,10 +461,21 @@ export function watermarkGraph(
     const tint = side * M.metalAmbienceRatio * SS;
     const floor = 255 * M.metalFloor;
     const lift = `if(lt(val,${2 * floor}),${floor}+val*val/${4 * floor},val)`;
+    const casts = M.metalShadows;
+    const fall = Math.ceil(
+      side * Math.max(0, ...casts.map((c) => c.offsetRatio + 3 * c.blurRatio)),
+    );
+    const F = fall + ((fall + P) % 2);
+    const [FW, FH] = [LW + 2 * F, LH + 2 * F];
+    const shadow = casts.map(
+      ({ offsetRatio, blurRatio, opacity }, i) =>
+        `[c${i}]${scaleLogo},pad=${FW}:${FH}:${Math.round(F - side * offsetRatio * lx)}:${Math.round(F - side * offsetRatio * ly)}:color=black@0,format=gbrap,gblur=sigma=${(side * blurRatio).toFixed(2)}:steps=2,colorchannelmixer=rr=0:gg=0:bb=0:aa=${opacity}${i ? `[d${i}];[s${i - 1}][d${i}]blend=all_mode=screen` : ""}[s${i}]`,
+    );
     return [
       `${pad}${open},split[base][src]`,
       `[src]crop=${CW}:${CH}:${CX}:${CY},${toRgb}format=gbrp,gblur=sigma=${(side * M.metalBlurRatio * rough).toFixed(2)}:steps=2,lut=c0='${lift}':c1='${lift}':c2='${lift}',scale=${CW2}:${CH2}:flags=bicubic[cell2]`,
-      `[1:v]format=rgba${trim},${lensMask(5)}`,
+      `[1:v]format=rgba${trim},split=${casts.length + 1}[lens]${casts.map((_, i) => `[c${i}]`).join("")}`,
+      `[lens]${lensMask(5)}`,
       ...heightfield(",split[h1][h2]", 3),
       `${lensSlope("x", 1, "h1", unit, M.metalThin)},split=3[nx1][nx2][nx3]`,
       `${lensSlope("y", 2, "h2", unit, M.metalThin)},split=3[ny1][ny2][ny3]`,
@@ -480,7 +493,11 @@ export function watermarkGraph(
       `[tinted][shade]blend=all_mode=hardlight,format=gbrap[metal]`,
       `[mk3]${box2}[shape]`,
       `[metal][shape]alphamerge,scale=${BW}:${BH}:flags=bicubic${fading(BW, BH)}${fromRgb}[cell]`,
-      `[base][cell]${onto(corner(G))}[out]`,
+      ...shadow,
+      casts.length
+        ? `[s${casts.length - 1}]format=gbrap${fading(FW, FH)}${fromRgb}[shadow];[base][shadow]${onto(corner(F))}[shaded]`
+        : "[base]null[shaded]",
+      `[shaded][cell]${onto(corner(G))}[out]`,
     ].join(";");
   }
 
