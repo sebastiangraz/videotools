@@ -158,6 +158,10 @@ export const MARK = {
   // Metal reflection blur fraction of the logo width and height minimum, at
   // roughness 1.
   metalBlurRatio: 0.1, // 0.1
+  // Metal studio floor: the lightness it mirrors over black, easing to the
+  // backdrop as is at twice it, so it shows on the darkest and leaves the
+  // light untouched.
+  metalFloor: 0.16,
   // Metal share of the backdrop's colour it takes on at its edges, from grey
   // at 0.
   metalAmbience: 0.96,

@@ -416,7 +416,8 @@ export function watermarkGraph(
   // ground, the horizon between them where the mirrored view is side-on to the
   // light, so further down the sides that face it. The ground is the backdrop
   // out along the mirrored view, furthest at the horizon and back at the foot,
-  // blurred by the roughness, grey but for the ambience's share of its colour
+  // blurred by the roughness, lifted off black to the studio's floor, easing
+  // to untouched at twice it, so the shape shows on the darkest, grey but for the ambience's share of its colour
   // in from the edges: the logo blurred and inverted, full at the edge (the
   // blur's half) and none deep inside. Hard lit over
   // that: dark at the horizon, the sky brightening towards the light and the
@@ -456,9 +457,11 @@ export function watermarkGraph(
       (l) => room - Math.max(-room, Math.min(room, Math.round(occlusion * hc * l))),
     );
     const tint = side * M.metalAmbienceRatio * SS;
+    const floor = 255 * M.metalFloor;
+    const lift = `if(lt(val,${2 * floor}),${floor}+val*val/${4 * floor},val)`;
     return [
       `${pad}${open},split[base][src]`,
-      `[src]crop=${CW}:${CH}:${CX}:${CY},${toRgb}format=gbrp,gblur=sigma=${(side * M.metalBlurRatio * rough).toFixed(2)}:steps=2,scale=${CW2}:${CH2}:flags=bicubic[cell2]`,
+      `[src]crop=${CW}:${CH}:${CX}:${CY},${toRgb}format=gbrp,gblur=sigma=${(side * M.metalBlurRatio * rough).toFixed(2)}:steps=2,lut=c0='${lift}':c1='${lift}':c2='${lift}',scale=${CW2}:${CH2}:flags=bicubic[cell2]`,
       `[1:v]format=rgba${trim},${lensMask(5)}`,
       ...heightfield(",split[h1][h2]", 3),
       `${lensSlope("x", 1, "h1", unit, M.metalThin)},split=3[nx1][nx2][nx3]`,
