@@ -4,6 +4,8 @@ import { fixedRig, type MarkLight } from "./mark-light.js";
 import {
   MARK,
   MARK_POSITIONS,
+  MARK_SIZE_RANGE,
+  markPercent,
   markSizeSpec,
   markStays,
   type AmbientGlow,
@@ -432,7 +434,11 @@ export function watermarkGraph(
     const side = Math.min(LW, LH);
     const rough = M.metalRoughness;
     const unit = MID - 1;
-    const k = M.metalDepth;
+    // In proportion to the size's percentage, from small's to the largest.
+    const [p0, p1] = [markPercent("small"), MARK_SIZE_RANGE[1]];
+    const k =
+      M.metalDepthSmall +
+      ((M.metalDepth - M.metalDepthSmall) * (markPercent(size) - p0)) / (p1 - p0);
     const [lx, ly] = towards(M.metalLightAngle);
     const [hc, hs] = [Math.cos, Math.sin].map((f) => f((M.metalLightHeight * Math.PI) / 180));
     // Sampled outwards, against the slope.

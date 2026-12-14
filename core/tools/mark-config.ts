@@ -144,10 +144,13 @@ export const MARK = {
   // Metal roughness from chrome at 0 to sandblasted at 1: it blurs the
   // reflection, spreads and dims the highlight and adds grain.
   metalRoughness: 1, // 0.2
-  // Metal depth: the glass's slope, 1 at its steepest, times this is the
-  // tangent of the surface's tilt, so more rounds the strokes further in from
-  // their edges and stands the edges up.
-  metalDepth: 2.5, // 3
+  // Metal depth at the largest size: the glass's slope, 1 at its steepest,
+  // times this is the tangent of the surface's tilt, so more rounds the
+  // strokes further in from their edges and stands the edges up.
+  metalDepth: 2.75, // 3
+  // Metal depth at small's size, the depth in proportion to the size's
+  // percentage between the two: shallower reads clearer on a small mark.
+  metalDepthSmall: 1.125,
   // Metal depth multiplier on a stroke too thin for a bevel (coreGain), whose
   // blurs barely rise.
   metalThin: 1, // 1
@@ -194,7 +197,7 @@ export const MARK = {
   // Metal highlight sharpness at roughness 0, easing to 1 by roughness 1.
   metalGloss: 100, // 300
   // Metal grain at roughness 1, from none at 0 to 100.
-  metalGrain: 30, // 30
+  metalGrain: 40, // 30
 
   // Rotation seconds at each position, fades included, at least: the clip
   // divides into equal stays.
