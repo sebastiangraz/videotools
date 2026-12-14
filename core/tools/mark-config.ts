@@ -140,7 +140,7 @@ export const MARK = {
   // Metal light height in degrees up from the frame: lower leaves the sky
   // further round the sides facing the light and the ground further up the
   // others.
-  metalLightHeight: 30,
+  metalLightHeight: 50,
   // Metal roughness from chrome at 0 to sandblasted at 1: it blurs the
   // reflection, spreads and dims the highlight and adds grain.
   metalRoughness: 1, // 0.2
@@ -169,7 +169,7 @@ export const MARK = {
   // Metal occlusion blur fraction of the logo width and height minimum: how
   // far in from the edges it darkens, moved that far towards the light so the
   // far side darkens most.
-  metalOcclusionRatio: 0.04,
+  metalOcclusionRatio: 0.016,
   // Metal occlusion opacity at the edge.
   metalOcclusion: 0.6,
   // Metal highlight opacity at roughness 0, fading out by 1.
