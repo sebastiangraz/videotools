@@ -375,10 +375,16 @@ export function watermarkGraph(
     const scale = shift / (8 * edgeSlope);
     return `convolution=0m='${SOBEL[axis].join(" ")}':0rdiv=${scale.toPrecision(6)}:0bias=${MID}`;
   };
-  // Field [<field>]'s slope on `axis`, down to thinRefract of it as the core
-  // gain [k<n>] fades.
-  const lensSlope = (axis: "x" | "y", n: number, field: string, shift: number) =>
-    `[${field}]${sobel(axis, shift)}[s${axis}];[s${axis}][k${n}]blend=all_expr='${MID}+(A-${MID})*(${M.thinRefract}+B*${((1 - M.thinRefract) / FULL).toPrecision(6)})'`;
+  // Field [<field>]'s slope on `axis`, `thin` of it as the core gain [k<n>]
+  // fades; clipped, as a blend expression wraps.
+  const lensSlope = (
+    axis: "x" | "y",
+    n: number,
+    field: string,
+    shift: number,
+    thin = M.thinRefract,
+  ) =>
+    `[${field}]${sobel(axis, shift)}[s${axis}];[s${axis}][k${n}]blend=all_expr='clip(${MID}+(A-${MID})*(${thin}+B*${((1 - thin) / FULL).toPrecision(6)}),0,${FULL})'`;
   // Offsets in 1/SUB px so the chroma split scales them before rounding.
   const SUB = 8;
   // remap coordinates into the cell, mirrored back in at its edges.
@@ -404,6 +410,59 @@ export function watermarkGraph(
       `[base][cell]${onto(corner(G))}[out]`,
     ].join(";");
   }
+
+  // Chrome on the glass's depth, its slope × metalDepth the tangent of the
+  // surface's tilt θ. It mirrors a sky around the light and the backdrop as
+  // ground, the horizon between them where the mirrored view is side-on to the
+  // light, so further down the sides that face it. The ground is the backdrop
+  // out along the mirrored view, furthest at the horizon and back at the foot,
+  // blurred by the roughness and of its colour by the ambience. Hard lit over
+  // that: dark at the horizon, the sky brightening towards the light and the
+  // ground easing back to the backdrop down the side, and a highlight where it
+  // mirrors the light, narrow at roughness 0, spread and gone by 1. Grain by
+  // the roughness. The maps are once only.
+  if (style === "metal" && view === "render") {
+    const side = Math.min(LW, LH);
+    const rough = M.metalRoughness;
+    const unit = MID - 1;
+    const k = M.metalDepth;
+    const [lx, ly] = towards(M.metalLightAngle);
+    const [hc, hs] = [Math.cos, Math.sin].map((f) => f((M.metalLightHeight * Math.PI) / 180));
+    // Sampled outwards, against the slope.
+    const reach = (-side * M.metalReflectRatio * SS * SUB) / unit;
+    // The slope's tangent squared (tan²θ) from slopes A and B.
+    const tan2 = `${k * k}*((A-${MID})*(A-${MID})+(B-${MID})*(B-${MID}))/${unit * unit}`;
+    // The mirrored view's reach along A's axis: sin2θ of the slope's share.
+    const across = `blend=all_expr='${MID}+(A-${MID})*${2 * k}/(1+${tan2})'`;
+    // cos²θ, and the mirrored view towards the light (R·L), -1 to 1.
+    const facet = [
+      `st(0,1/(1+${tan2}))`,
+      `st(1,ld(0)*${(-2 * k * hc).toFixed(4)}*((A-${MID})*${lx.toFixed(4)}+(B-${MID})*${ly.toFixed(4)})/${unit}+(2*ld(0)-1)*${hs.toFixed(4)})`,
+    ].join(";");
+    const [sky, ground] = [M.metalSky, M.metalGround];
+    // The foot, where it is upright, mirrors R·L = -sin(height).
+    const studio = `if(gte(ld(1),0),${sky + ground}*ld(1)-${ground},-${ground}*pow(1-clip(-ld(1)/${hs.toFixed(4)},0,1),2))`;
+    const specular = `${(M.metalShine * (1 - rough)).toFixed(3)}*pow(max(0,ld(1)),${(M.metalGloss ** (1 - rough)).toFixed(2)})`;
+    const shade = `${facet};${MID}+${unit}*clip(${specular}+${studio},-1,1)`;
+    return [
+      `${pad}${open},split[base][src]`,
+      `[src]crop=${CW}:${CH}:${CX}:${CY},${toRgb}format=gbrp,gblur=sigma=${(side * M.metalBlurRatio * rough).toFixed(2)}:steps=2,colorchannelmixer=${saturation(M.metalAmbience)},scale=${CW2}:${CH2}:flags=bicubic[cell2]`,
+      `[1:v]format=rgba${trim},${lensMask(3)}`,
+      ...heightfield(",split[h1][h2]", 2),
+      `${lensSlope("x", 1, "h1", unit, M.metalThin)},split=3[nx1][nx2][nx3]`,
+      `${lensSlope("y", 2, "h2", unit, M.metalThin)},split=3[ny1][ny2][ny3]`,
+      `[nx1][ny1]${across},${sampleAt("x", reach)}[mapx]`,
+      `[ny2][nx2]${across},${sampleAt("y", reach)}[mapy]`,
+      `[cell2][mapx][mapy]remap[mirror]`,
+      `[nx3][ny3]blend=all_expr='${shade}',format=gray,noise=alls=${Math.round(M.metalGrain * rough)}:allf=u,format=gbrp[shade]`,
+      // The second input decides: multiplied under half, screened over it.
+      `[mirror][shade]blend=all_mode=hardlight,format=gbrap[metal]`,
+      `[mk3]${box2}[shape]`,
+      `[metal][shape]alphamerge,scale=${BW}:${BH}:flags=bicubic${fading(BW, BH)}${fromRgb}[cell]`,
+      `[base][cell]${onto(corner(G))}[out]`,
+    ].join(";");
+  }
+
   const chroma = { r: 1 - M.chroma, g: 1, b: 1 + M.chroma };
   // The logo's centre where it stands at `time`, for the light's direction.
   const centreAt = (time: number): [number, number] => {

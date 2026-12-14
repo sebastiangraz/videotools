@@ -286,9 +286,9 @@ describe("watermarkGraph", () => {
   });
   const video = info(1920, 1080, "h264");
   const logo = info(400, 400, "png");
-  // The logo scaled to its box; the deboss works at 2× throughout.
+  // The logo scaled to its box; the deboss and metal work at 2× throughout.
   const scaled = (style: string, { LW, LH }: { LW: number; LH: number }) => {
-    const k = style === "deboss" ? 2 : 1;
+    const k = style === "deboss" || style === "metal" ? 2 : 1;
     return `scale=${k * LW}:${k * LH}:`;
   };
 
@@ -342,8 +342,8 @@ describe("watermarkGraph", () => {
     for (const style of MARK_STYLES) {
       const graph = watermarkGraph(video, logo, { style, position: "top-left" });
       // plain overlays the logo itself; the glass filters its box, cut from
-      // their padded cell a multiple of 8 in, an edge's guard kept; deboss
-      // presses with room of its own
+      // their padded cell a multiple of 8 in, an edge's guard kept (metal at
+      // 2×); deboss presses with room of its own
       const [x, y] = /.*overlay=x=(\d+):y=(\d+)/.exec(graph)!.slice(1).map(Number);
       const guard = l.LX - x;
       expect(l.LY - y).toBe(guard);
@@ -352,8 +352,9 @@ describe("watermarkGraph", () => {
         expect(guard).toBeGreaterThanOrEqual(Math.min(8, l.margin));
         expect(guard).toBeLessThanOrEqual(l.margin);
         expect((l.margin - guard) % 8).toBe(0);
+        const k = style === "metal" ? 2 : 1;
         expect(graph).toContain(
-          `crop=${l.LW + 2 * guard}:${l.LH + 2 * guard}:${l.margin - guard}:${l.margin - guard}`,
+          `crop=${k * (l.LW + 2 * guard)}:${k * (l.LH + 2 * guard)}:${k * (l.margin - guard)}:${k * (l.margin - guard)}`,
         );
       }
     }

@@ -23,6 +23,7 @@ const LOGO_SECONDS = 2;
 const MARK_LOOKS = {
   glass: SIZES.map((size) => ({ size })),
   deboss: SIZES.map((size) => ({ size, style: "deboss" })),
+  metal: SIZES.map((size) => ({ size, style: "metal" })),
   debug: ["clear", "rim"].map((view) => ({ size: SIZES[0], view })),
   depthmap: SIZES.map((size) => ({ size, view: "displacement" })),
 };
