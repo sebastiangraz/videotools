@@ -58,6 +58,7 @@ const STYLE_OPTIONS: { value: MarkStyle; label: string }[] = [
   { value: "glass", label: "Glass" },
   { value: "blur", label: "Blur" },
   { value: "deboss", label: "Deboss" },
+  { value: "metal", label: "Metal" },
 ];
 
 const DEBUG_VIEWS: { value: Exclude<MarkView, "render">; label: string }[] = [
@@ -72,6 +73,8 @@ const TUNED: MarkTuning = {
   thinRefract: MARK.thinRefract,
   lightAngle: MARK.lightAngle,
   debossLightAngle: MARK.debossLightAngle,
+  metalLightAngle: MARK.metalLightAngle,
+  metalRoughness: MARK.metalRoughness,
 };
 const TUNING_KNOBS = (
   [
@@ -80,6 +83,8 @@ const TUNING_KNOBS = (
     // All the way round, pointing where the light comes from.
     { key: "lightAngle", label: "Light angle", step: 1, unit: "°", sweep: 360 },
     { key: "debossLightAngle", label: "Deboss light angle", step: 1, unit: "°", sweep: 360 },
+    { key: "metalLightAngle", label: "Metal light angle", step: 1, unit: "°", sweep: 360 },
+    { key: "metalRoughness", label: "Metal roughness", step: 0.01 },
   ] as const
 ).map(({ key, ...knob }) => {
   const [min, max] = MARK_TUNING[key];

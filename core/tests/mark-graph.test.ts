@@ -286,9 +286,9 @@ describe("watermarkGraph", () => {
   });
   const video = info(1920, 1080, "h264");
   const logo = info(400, 400, "png");
-  // The logo scaled to its box; the deboss works at 2× throughout.
+  // The logo scaled to its box; the deboss and the metal work at 2× throughout.
   const scaled = (style: string, { LW, LH }: { LW: number; LH: number }) => {
-    const k = style === "deboss" ? 2 : 1;
+    const k = style === "deboss" || style === "metal" ? 2 : 1;
     return `scale=${k * LW}:${k * LH}:`;
   };
 
@@ -343,12 +343,12 @@ describe("watermarkGraph", () => {
       const graph = watermarkGraph(video, logo, { style, position: "top-left" });
       // plain overlays the logo itself; the glass filters its box, cut from
       // their padded cell a multiple of 8 in, an edge's guard kept; deboss
-      // presses with room of its own
+      // and metal take room of their own
       const [x, y] = /.*overlay=x=(\d+):y=(\d+)/.exec(graph)!.slice(1).map(Number);
       const guard = l.LX - x;
       expect(l.LY - y).toBe(guard);
       if (style === "plain") expect(guard).toBe(0);
-      else if (style !== "deboss") {
+      else if (style !== "deboss" && style !== "metal") {
         expect(guard).toBeGreaterThanOrEqual(Math.min(8, l.margin));
         expect(guard).toBeLessThanOrEqual(l.margin);
         expect((l.margin - guard) % 8).toBe(0);
@@ -381,23 +381,35 @@ describe("watermarkGraph", () => {
     }
   });
 
-  it("gives the deboss room for its slope's blur and bend, within the gap, whatever the size and position", () => {
-    for (const size of Object.keys(MARK_SIZES) as (keyof typeof MARK_SIZES)[]) {
-      for (const position of Object.keys(MARK_POSITIONS) as (keyof typeof MARK_POSITIONS)[]) {
-        const l = watermarkLayout(video, logo, size, position);
-        const graph = watermarkGraph(video, logo, { style: "deboss", size, position });
-        // Read at 2×, as the mask is padded and blurred
-        const [, w, h, inset] = /pad=(\d+):(\d+):(\d+):\3:/.exec(graph)!.map((n) => Number(n) / 2);
-        const sigmas = [...graph.matchAll(/gblur=sigma=([\d.]+)/g)].map(([, s]) => Number(s) / 2);
-        // 3σ clear on every side of the logo, no further out than the gap
-        expect(inset).toBeGreaterThanOrEqual(3 * Math.max(...sigmas));
-        expect(inset).toBeLessThanOrEqual(l.gap);
-        expect([w - l.LW, h - l.LH]).toEqual([2 * inset, 2 * inset]);
-        // cut from the frame and laid back where it was, corner even
-        expect(graph).toContain(`crop=${w}:${h}:${l.LX - inset}:${l.LY - inset},`);
-        expect(graph).toContain(`[base][cell]overlay=x=${l.LX - inset}:y=${l.LY - inset},`);
-        expect((l.LX - inset) & 1).toBe(0);
-        expect((l.LY - inset) & 1).toBe(0);
+  it("gives the deboss room for its slope's blur and bend, and the metal for its reflection, within the gap, whatever the size and position", () => {
+    for (const style of ["deboss", "metal"] as const) {
+      for (const size of Object.keys(MARK_SIZES) as (keyof typeof MARK_SIZES)[]) {
+        for (const position of Object.keys(MARK_POSITIONS) as (keyof typeof MARK_POSITIONS)[]) {
+          const l = watermarkLayout(video, logo, size, position);
+          const graph = watermarkGraph(video, logo, { style, size, position });
+          // Read at 2×, as the mask is padded and blurred
+          const [, w, h, inset] = /pad=(\d+):(\d+):(\d+):\3:/
+            .exec(graph)!
+            .map((n) => Number(n) / 2);
+          // The deboss 3σ clear on every side of the logo; the metal as far
+          // as a facet reflects, unless the gap is nearer
+          if (style === "deboss") {
+            const sigmas = [...graph.matchAll(/gblur=sigma=([\d.]+)/g)].map(
+              ([, s]) => Number(s) / 2,
+            );
+            expect(inset).toBeGreaterThanOrEqual(3 * Math.max(...sigmas));
+          } else {
+            const reach = Number(/ld\(0\)\*([\d.]+)/.exec(graph)![1]) / 2;
+            expect(inset).toBeGreaterThanOrEqual(Math.min(reach, l.gap));
+          }
+          expect(inset).toBeLessThanOrEqual(l.gap);
+          expect([w - l.LW, h - l.LH]).toEqual([2 * inset, 2 * inset]);
+          // cut from the frame and laid back where it was, corner even
+          expect(graph).toContain(`crop=${w}:${h}:${l.LX - inset}:${l.LY - inset},`);
+          expect(graph).toContain(`[base][cell]overlay=x=${l.LX - inset}:y=${l.LY - inset},`);
+          expect((l.LX - inset) & 1).toBe(0);
+          expect((l.LY - inset) & 1).toBe(0);
+        }
       }
     }
   });

@@ -134,6 +134,31 @@ export const MARK = {
   // Deboss highlight opacity where the wall faces straight into the light.
   debossHighlight: 0.66,
 
+  // Metal light direction in degrees clockwise from the top.
+  metalLightAngle: 13, // -45
+  // Metal bevel blur fraction of the logo width and height minimum: the
+  // facets rise as the blurred logo does, flat past about three blurs in, so
+  // a stroke under six blurs wide comes to a ridge down its middle.
+  metalBevelRatio: 0.025, // 0.025
+  // Metal roughness from chrome at 0 to sandblasted at 1: it blurs the
+  // reflection, softens the light and adds grain.
+  metalRoughness: 0.1, // 0.2
+  // Metal reflection blur fraction of the logo width and height minimum, at
+  // roughness 1.
+  metalBlurRatio: 0.2, // 0.6
+  // Metal reflection reach fraction of the logo width and height minimum: how
+  // far out each facet reflects the backdrop it faces.
+  metalReflectRatio: 3, // 0.4
+  // Metal share of the backdrop it reflects.
+  metalReflectance: 0.5, // 0.7
+  // Metal light gain on the facets at roughness 0, easing to none at 1: more
+  // turns them black or white sooner.
+  metalGain: 6, // 6
+  // Metal light opacity where a facet faces straight into the light or away.
+  metalLight: 0.6, // 0.6
+  // Metal grain, at roughness 1, from none at 0 to 100.
+  metalGrain: 72, // 12
+
   // Rotation seconds at each position, fades included, at least: the clip
   // divides into equal stays.
   rotateCadence: 2,
@@ -216,7 +241,7 @@ export const shuffleRoute = (start: MarkPosition): MarkPosition[] => {
   return route;
 };
 
-export const MARK_STYLES = ["plain", "glass", "blur", "deboss"] as const;
+export const MARK_STYLES = ["plain", "glass", "blur", "deboss", "metal"] as const;
 export type MarkStyle = (typeof MARK_STYLES)[number];
 export const isMarkStyle = (value: unknown): value is MarkStyle =>
   MARK_STYLES.includes(value as MarkStyle);
@@ -232,5 +257,7 @@ export const MARK_TUNING = {
   thinRefract: [0, 1],
   lightAngle: [-180, 180],
   debossLightAngle: [-180, 180],
+  metalLightAngle: [-180, 180],
+  metalRoughness: [0, 1],
 } satisfies Partial<Record<keyof typeof MARK, [number, number]>>;
 export type MarkTuning = Partial<Record<keyof typeof MARK_TUNING, number>>;

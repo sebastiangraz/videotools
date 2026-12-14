@@ -85,6 +85,7 @@ describe("Mark", () => {
     expect(screen.getByRole("button", { name: /plain/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /blur/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /deboss/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /metal/i })).toBeInTheDocument();
   });
 
   it("takes a photo as the mark source and previews it off its decoded frame", async () => {
@@ -241,6 +242,8 @@ describe("Mark", () => {
       thinRefract: MARK.thinRefract,
       lightAngle: MARK.lightAngle,
       debossLightAngle: MARK.debossLightAngle,
+      metalLightAngle: MARK.metalLightAngle,
+      metalRoughness: MARK.metalRoughness,
     };
     expect(tuning(0)).toEqual(tuned);
 
