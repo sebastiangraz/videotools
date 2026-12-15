@@ -10,7 +10,7 @@
   /* decorative crosses */
   &::before,
   &::after {
-    --fillet: 6px;
+    --fillet: 8px;
     content: "";
     grid-area: tabs;
     width: calc(2 * var(--fillet));
