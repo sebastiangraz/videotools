@@ -76,6 +76,7 @@ const TUNED: MarkTuning = {
   metalLightAngle: MARK.metalLightAngle,
   metalRoughness: MARK.metalRoughness,
   metalAmbience: MARK.metalAmbience,
+  metalSolid: MARK.metalSolid,
 };
 const TUNING_KNOBS = (
   [
@@ -87,6 +88,7 @@ const TUNING_KNOBS = (
     { key: "metalLightAngle", label: "Metal light angle", step: 1, unit: "°", sweep: 360 },
     { key: "metalRoughness", label: "Metal roughness", step: 0.01 },
     { key: "metalAmbience", label: "Metal ambience", step: 0.01 },
+    { key: "metalSolid", label: "Metal solid", step: 0.01 },
   ] as const
 ).map(({ key, ...knob }) => {
   const [min, max] = MARK_TUNING[key];

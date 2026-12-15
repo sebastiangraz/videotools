@@ -245,6 +245,7 @@ describe("Mark", () => {
       metalLightAngle: MARK.metalLightAngle,
       metalRoughness: MARK.metalRoughness,
       metalAmbience: MARK.metalAmbience,
+      metalSolid: MARK.metalSolid,
     };
     expect(tuning(0)).toEqual(tuned);
 

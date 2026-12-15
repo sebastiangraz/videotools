@@ -161,6 +161,10 @@ export const MARK = {
   // Metal reflection blur fraction of the logo width and height minimum, at
   // roughness 1.
   metalBlurRatio: 0.1, // 0.1
+  // Metal solidity where it faces up, easing to none where it tilts 45° and
+  // mirrors the horizon: the backdrop it mirrors there averaged out (blurred
+  // as far as it reaches) rather than seen through.
+  metalSolid: 0.8,
   // Metal studio floor: the lightness it mirrors over black, easing to the
   // backdrop as is at twice it, so it shows on the darkest and leaves the
   // light untouched.
@@ -300,5 +304,6 @@ export const MARK_TUNING = {
   metalLightAngle: [-180, 180],
   metalRoughness: [0, 1],
   metalAmbience: [0, 1],
+  metalSolid: [0, 1],
 } satisfies Partial<Record<keyof typeof MARK, [number, number]>>;
 export type MarkTuning = Partial<Record<keyof typeof MARK_TUNING, number>>;

@@ -419,7 +419,9 @@ export function watermarkGraph(
   // light, so further down the sides that face it. The ground is the backdrop
   // out along the mirrored view, furthest at the horizon and back at the foot,
   // blurred by the roughness, lifted off black to the studio's floor, easing
-  // to untouched at twice it, so the shape shows on the darkest, grey but for the ambience's share of its colour
+  // to untouched at twice it, so the shape shows on the darkest. Facing up it
+  // mirrors that backdrop averaged out, easing to it as is by the horizon, so
+  // it reads solid, not seen through; grey but for the ambience's share of its colour
   // in from the edges: the logo blurred and inverted, full at the edge (the
   // blur's half) and none deep inside. Hard lit over
   // that: dark at the horizon, the sky brightening towards the light and the
@@ -479,15 +481,21 @@ export function watermarkGraph(
     );
     return [
       `${pad}${open},split[base][src]`,
-      `[src]crop=${CW}:${CH}:${CX}:${CY},${toRgb}format=gbrp,gblur=sigma=${(side * M.metalBlurRatio * rough).toFixed(2)}:steps=2,lut=c0='${lift}':c1='${lift}':c2='${lift}',scale=${CW2}:${CH2}:flags=bicubic[cell2]`,
+      `[src]crop=${CW}:${CH}:${CX}:${CY},${toRgb}format=gbrp,gblur=sigma=${(side * M.metalBlurRatio * rough).toFixed(2)}:steps=2,lut=c0='${lift}':c1='${lift}':c2='${lift}',split[near][far]`,
+      `[near]scale=${CW2}:${CH2}:flags=bicubic[cell2]`,
+      // So wide a blur loses nothing an eighth the size.
+      `[far]crop=${BW}:${BH}:${P - G}:${P - G},scale=${Math.ceil(BW / 8)}:${Math.ceil(BH / 8)}:flags=area,gblur=sigma=${((side * M.metalReflectRatio) / 8).toFixed(2)}:steps=2,scale=${BW2}:${BH2}:flags=bilinear[average]`,
       `[1:v]format=rgba${trim},split=${casts.length + 1}[lens]${casts.map((_, i) => `[c${i}]`).join("")}`,
       `[lens]${lensMask(5)}`,
       ...heightfield(",split[h1][h2]", 3),
-      `${lensSlope("x", 1, "h1", unit, M.metalThin)},split=3[nx1][nx2][nx3]`,
-      `${lensSlope("y", 2, "h2", unit, M.metalThin)},split=3[ny1][ny2][ny3]`,
+      `${lensSlope("x", 1, "h1", unit, M.metalThin)},split=4[nx1][nx2][nx3][nx4]`,
+      `${lensSlope("y", 2, "h2", unit, M.metalThin)},split=4[ny1][ny2][ny3][ny4]`,
       `[nx1][ny1]${across},${sampleAt("x", reach)}[mapx]`,
       `[ny2][nx2]${across},${sampleAt("y", reach)}[mapy]`,
-      `[cell2][mapx][mapy]remap,split[mirror][colour]`,
+      // How far up the mirrored view points: cos2θ.
+      `[nx4][ny4]blend=all_expr='${FULL * M.metalSolid}*clip((1-${tan2})/(1+${tan2}),0,1)',format=gray,format=gbrp[solid]`,
+      `[cell2][mapx][mapy]remap[seen]`,
+      `[seen][average][solid]maskedmerge,split[mirror][colour]`,
       `[mk5]gblur=sigma=${tint.toFixed(2)}:steps=2,${box2},lut=c0='min(2*(${FULL}-val),${FULL})*${M.metalAmbience}',format=gray,format=gbrp[tint]`,
       `[mirror]colorchannelmixer=${saturation(0)}[grey]`,
       `[grey][colour][tint]maskedmerge[tinted]`,
