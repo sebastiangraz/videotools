@@ -75,7 +75,6 @@
   border: 0;
   background: none;
   font: inherit;
-  color: inherit;
   letter-spacing: inherit;
   text-align: center;
   font-variant-numeric: tabular-nums;
@@ -100,5 +99,49 @@
 
   .root:not(:has([data-pressed])) & {
     display: none;
+  }
+}
+
+/* The field takes the room its number needs, so the indicator follows the pressed item. */
+@supports (anchor-name: --pressed) {
+  .root:has(> .item > .field) {
+    grid-template-columns: repeat(var(--options), 1fr) auto;
+    anchor-scope: --pressed;
+
+    & > [data-pressed] {
+      anchor-name: --pressed;
+    }
+
+    & > .active {
+      position-anchor: --pressed;
+      inset: anchor(inside);
+      translate: none;
+      transition-property: inset;
+    }
+  }
+
+  .item:has(> .field) {
+    width: 7.5ch;
+    padding: 0 1.5ch;
+
+    &:not([data-pressed]) {
+      box-shadow:
+        0 1px 0 0 color-mix(in srgb, var(--bg) 80%, transparent) inset,
+        0 1px 0 0 color-mix(in srgb, var(--fg) 4%, transparent);
+      background: linear-gradient(
+        color-mix(var(--fg) 2%, var(--bg)),
+        color-mix(var(--fg) 7%, var(--bg))
+      );
+
+      :root[data-theme-invert] & {
+        box-shadow:
+          0 1px 0 0 color-mix(in srgb, var(--fg) 4%, transparent) inset,
+          0 1px 0 0 var(--bg);
+        background: linear-gradient(
+          color-mix(var(--fg) 12%, var(--bg)),
+          color-mix(var(--fg) 8%, var(--bg))
+        );
+      }
+    }
   }
 }

@@ -83,7 +83,7 @@ export function watermarkLayout(
   // the patches must line up exactly.
   const VW = floorEven(video.width);
   const VH = floorEven(video.height);
-  const { scale, gap: gapScale, uncapped } = markSizeSpec(size);
+  const { scale, gap: gapScale } = markSizeSpec(size);
   const mediumUnit = Math.sqrt(VW * VH);
   const unit = mediumUnit * scale;
 
@@ -93,12 +93,10 @@ export function watermarkLayout(
   const w = Math.sqrt(area * aspect);
   const h = Math.sqrt(area / aspect);
 
-  // uncapped still needs a safety margin
-  const span = uncapped ? 0.96 : MARK.maxSpan;
-  const clamp = Math.min(1, (span * VW) / w, (span * VH) / h);
+  const clamp = Math.min(1, (MARK.maxSpan * VW) / w, (MARK.maxSpan * VH) / h);
   const LW = floorEven(Math.round(w * clamp));
   const LH = floorEven(Math.round(h * clamp));
-  // Only bites on absurdly long frames: the cell must fit the frame.
+  // Bites near the cap or on absurdly long frames: the cell must fit the frame.
   const fit = (n: number) => Math.min(n, Math.floor((VW - LW) / 2), Math.floor((VH - LH) / 2));
   const gap = fit(Math.round(mediumUnit * MARK.paddingRatio * gapScale));
   // The padding gives way to the gap (cell stays inside) and takes its parity
@@ -262,12 +260,9 @@ export function watermarkGraph(
   // lit off the depth's slope towards the light, falling off like a surface's
   // light, as t/√(1+t²) of slope × gain: steep walls saturate, gentle slopes
   // still show. The floor is shaded and occluded where it meets the walls, most
-  // in grooves and corners. The light adds and the dark takes away a colour
-  // from white to the backdrop screened with itself (plus-lighter, plus-darker
-  // in its own colour where it is dark, white where it is light). The backdrop
-  // bends in as if seen from the light, moving towards it with the slope's
-  // depth, which stretches it over the lit walls. At 2×, as the lens; the maps
-  // are once only.
+  // in grooves and corners. The backdrop bends in as if seen from the light,
+  // moving towards it with the slope's depth, which stretches it over the lit
+  // walls. At 2×, as the lens; the maps are once only.
   if (style === "deboss" && view === "render") {
     const bend = M.debossBend;
     const soft = shorter * M.debossShapeRatio;
@@ -285,22 +280,21 @@ export function watermarkGraph(
     const [lx, ly] = towards(M.debossLightAngle);
     const sampleAt = (c: "X" | "Y", along: number, last: number) =>
       `geq=lum='round(clip(${c}-p(X,Y)*${((bend * slope * SS * along) / FULL).toPrecision(6)},0,${last}))'`;
-    const [sharp, shade, tint] = [M.debossSharp, 1 - M.debossShade, M.debossTint];
     const toLayer = `format=gray,scale=${DW}:${DH}:flags=bicubic,format=gbrp`;
-    const each = (expr: string) => ["r", "g", "b"].map((c) => `${c}='${expr}'`).join(":");
+    const tone = `255-(255-val)*(255-val)*${(M.debossTint / 255).toPrecision(6)}`;
     return [
       `${pad}${open},split[base][src]`,
       `[src]crop=${DW}:${DH}:${corner(R).join(":")},${toRgb}format=gbrp,scale=${DW2}:${DH2}:flags=bicubic[src2]`,
       `[1:v]format=rgba${trim},scale=${LW2}:${LH2}:flags=lanczos,pad=${DW2}:${DH2}:${R2}:${R2}:color=black@0,format=rgba,alphaextract,format=gray,format=gray16le,${sigma(soft)},split=5[m1][m2][m3][m4][m5]`,
       `[m2]${sigma(wall)}[wall]`,
-      `[m1][wall]blend=all_expr='${FULL}-A*${sharp}-B*${(1 - sharp).toFixed(3)}'[top]`,
+      `[m1][wall]blend=all_expr='${FULL}-A*${M.debossSharp}-B*${(1 - M.debossSharp).toFixed(3)}'[top]`,
       `[m3]${sigma(slope)},split=4[w1][w2][w3][w4]`,
       `[w1]lut=c0='${FULL}-val*${M.debossSlope}'[dip]`,
       `[top][dip]blend=all_mode=multiply,split[h1][h2]`,
       `[m5]${sigma(shorter * M.debossOcclusionRatio)}[around]`,
       `[m4][around]blend=all_expr='A*(1-B/${FULL})*${M.debossOcclusion}'[occlusion]`,
       // Floor shade and occlusion, screened.
-      `[h2][occlusion]blend=all_expr='${FULL}-(${FULL}-(${FULL}-A)*${shade.toFixed(3)})*(1-B/${FULL})'[dim]`,
+      `[h2][occlusion]blend=all_expr='${FULL}-(${FULL}-(${FULL}-A)*${(1 - M.debossShade).toFixed(3)})*(1-B/${FULL})'[dim]`,
       `[h1]convolution=0m='${lightKernel(M.debossLightAngle)}':0rdiv=${lightScale.toPrecision(6)}:0bias=${MID},lut=c0='st(0,(val-${MID})*${(M.debossGain / MID).toPrecision(6)});${MID}+${MID}*ld(0)/sqrt(1+ld(0)*ld(0))',split[lit1][lit2]`,
       `[lit1]lut=c0='clip(val-${MID},0,${MID})*${((M.debossHighlight * FULL) / MID).toPrecision(6)}',${toLayer}[lift]`,
       // The shadow screened with the dimming.
@@ -309,7 +303,7 @@ export function watermarkGraph(
       `[w3]${sampleAt("Y", ly, DH2 - 1)}[mapy]`,
       `[src2][mapx][mapy]remap,scale=${DW}:${DH}:flags=bicubic,split[bent][tinted]`,
       // Built-in blends only: an expression per pixel would cost more than the rest.
-      `[tinted]lutrgb=${each(`255-(255-val)*(255-val)*${(tint / 255).toPrecision(6)}`)},split[c1][c2]`,
+      `[tinted]lutrgb=r='${tone}':g='${tone}':b='${tone}',split[c1][c2]`,
       `[c1][lift]blend=all_mode=multiply[light]`,
       `[c2][sink]blend=all_mode=multiply[dark]`,
       `[bent][light]blend=all_mode=addition[lifted]`,
@@ -417,21 +411,16 @@ export function watermarkGraph(
   // surface's tilt θ. It mirrors a sky around the light and the backdrop as
   // ground, the horizon between them where the mirrored view is side-on to the
   // light, so further down the sides that face it. The ground is the backdrop
-  // out along the mirrored view, furthest at the horizon and back at the foot,
-  // blurred by the roughness, lifted off black to the studio's floor, easing
-  // to untouched at twice it, so the shape shows on the darkest. Facing up it
-  // mirrors that backdrop averaged out, easing to it as is by the horizon, so
-  // it reads solid, not seen through; grey but for the ambience's share of its colour
-  // in from the edges: the logo blurred and inverted, full at the edge (the
-  // blur's half) and none deep inside. Hard lit over
-  // that: dark at the horizon, the sky brightening towards the light and the
-  // ground easing back to the backdrop down the side, and a highlight where it
-  // mirrors the light, narrow at roughness 0, spread and gone by 0.5. Occluded
-  // in from its edges, the logo blurred, moved towards the light and inverted:
-  // most on the far side, none on a stroke too thin for a bevel (coreGain),
-  // which it would fill. Grain by the roughness, full by 0.5. Under it the
-  // drop shadows, cast away from the light, black over black, so each screens
-  // into the alpha below as box-shadow layers do. The maps are once only.
+  // out along the mirrored view, furthest at the horizon and back at the foot.
+  // It is grey but for the ambience's share of the backdrop's colour in from
+  // the edges: the logo blurred and inverted, full at the edge (the blur's
+  // half) and none deep inside. Hard lit over that: dark at the horizon, the
+  // sky brightening towards the light, the ground easing back to the backdrop
+  // down the side, and a highlight where it mirrors the light. Occluded in
+  // from its edges, the logo blurred, moved towards the light and inverted,
+  // but not on a stroke too thin for a bevel (coreGain), which it would fill.
+  // Under it the drop shadows, black over black, so each screens into the
+  // alpha below as box-shadow layers do. The maps are once only.
   if (style === "metal" && view === "render") {
     const side = Math.min(LW, LH);
     const rough = M.metalRoughness;
@@ -485,7 +474,7 @@ export function watermarkGraph(
       `[src]crop=${CW}:${CH}:${CX}:${CY},${toRgb}format=gbrp,gblur=sigma=${(side * M.metalBlurRatio * rough).toFixed(2)}:steps=2,lut=c0='${lift}':c1='${lift}':c2='${lift}',split[near][far]`,
       `[near]scale=${CW2}:${CH2}:flags=bicubic[cell2]`,
       // So wide a blur loses nothing an eighth the size.
-      `[far]crop=${BW}:${BH}:${P - G}:${P - G},scale=${Math.ceil(BW / 8)}:${Math.ceil(BH / 8)}:flags=area,gblur=sigma=${((side * M.metalReflectRatio) / 8).toFixed(2)}:steps=2,scale=${BW2}:${BH2}:flags=bilinear[average]`,
+      `[far]${box},scale=${Math.ceil(BW / 8)}:${Math.ceil(BH / 8)}:flags=area,gblur=sigma=${((side * M.metalReflectRatio) / 8).toFixed(2)}:steps=2,scale=${BW2}:${BH2}:flags=bilinear[average]`,
       `[1:v]format=rgba${trim},split=${casts.length + 1}[lens]${casts.map((_, i) => `[c${i}]`).join("")}`,
       `[lens]${lensMask(5)}`,
       ...heightfield(",split[h1][h2]", 3),
@@ -494,7 +483,7 @@ export function watermarkGraph(
       `[nx1][ny1]${across},${sampleAt("x", reach)}[mapx]`,
       `[ny2][nx2]${across},${sampleAt("y", reach)}[mapy]`,
       // How far up the mirrored view points: cos2θ.
-      `[nx4][ny4]blend=all_expr='${FULL * M.metalSolid}*clip((1-${tan2})/(1+${tan2}),0,1)',format=gray,format=gbrp[solid]`,
+      `[nx4][ny4]blend=all_expr='st(0,${tan2});${FULL * M.metalSolid}*clip((1-ld(0))/(1+ld(0)),0,1)',format=gray,format=gbrp[solid]`,
       `[cell2][mapx][mapy]remap[seen]`,
       `[seen][average][solid]maskedmerge,split[mirror][colour]`,
       `[mk5]gblur=sigma=${tint.toFixed(2)}:steps=2,${box2},lut=c0='min(2*(${FULL}-val),${FULL})*${M.metalAmbience}',format=gray,format=gbrp[tint]`,

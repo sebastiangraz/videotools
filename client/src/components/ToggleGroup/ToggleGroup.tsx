@@ -49,6 +49,7 @@ export const ToggleGroup = <T extends string>({
           typeof value === "number"
             ? options.length
             : options.findIndex((option) => option.value === value),
+        "--options": options.length,
       } as CSSProperties
     }
   >

@@ -153,14 +153,14 @@ export const MARK = {
   metalDepthSmall: 1.125,
   // Metal depth multiplier on a stroke too thin for a bevel (coreGain), whose
   // blurs barely rise.
-  metalThin: 1, // 1
+  metalThin: 1,
   // Metal reflection reach fraction of the logo width and height minimum,
   // where it tilts 45° and mirrors the horizon: how far out it mirrors the
   // backdrop it faces.
   metalReflectRatio: 1.33, // 1
   // Metal reflection blur fraction of the logo width and height minimum, at
   // roughness 1.
-  metalBlurRatio: 0.2, // 0.2
+  metalBlurRatio: 0.2,
   // Metal solidity where it faces up, easing to none where it tilts 45° and
   // mirrors the horizon: the backdrop it mirrors there averaged out (blurred
   // as far as it reaches) rather than seen through.
@@ -180,7 +180,7 @@ export const MARK = {
   metalSky: 0.9,
   // Metal darkening at the horizon, easing down the ground to none at the
   // edge's foot, where it mirrors the backdrop beside it.
-  metalGround: 0.6, // 0.6
+  metalGround: 0.6,
   // Metal occlusion blur fraction of the logo width and height minimum: how
   // far in from the edges it darkens, moved that far towards the light so the
   // far side darkens most.
@@ -195,9 +195,9 @@ export const MARK = {
     { offsetRatio: 0.0324, blurRatio: 0.017, opacity: 0.1 },
     { offsetRatio: 0.0085, blurRatio: 0.006, opacity: 0.24 },
     { offsetRatio: 0.004, blurRatio: 0.003, opacity: 0.16 },
-  ] as { offsetRatio: number; blurRatio: number; opacity: number }[],
+  ],
   // Metal highlight opacity at roughness 0, fading out by 0.5.
-  metalShine: 1, // 1
+  metalShine: 1,
   // Metal highlight sharpness at roughness 0, easing to 1 by roughness 0.5.
   metalGloss: 100, // 300
   // Metal grain at roughness 0.5 and up, from none at 0 to 100.
@@ -216,9 +216,6 @@ export const MARK = {
 // clip counts the same.
 export const markStays = (duration: number) =>
   Math.max(2, Math.floor((Math.round(duration * 1e6) + 5e3) / (1e6 * MARK.rotateCadence)));
-
-// `uncapped` lifts the maxSpan cap, the logo kept only inside the frame.
-export type MarkSizeSpec = { scale: number; gap: number; rim: number; uncapped?: boolean };
 
 export const MARK_SIZES = {
   small: { scale: 0.5, gap: 1.2, rim: 0.66 },
@@ -239,13 +236,12 @@ export const markPercent = (size: MarkSize | number): number =>
 
 // A percentage takes its gap and rim from the sizes either side of its scale
 // (the end ones' past them).
-export function markSizeSpec(size: MarkSize | number): MarkSizeSpec {
-  if (typeof size === "string") return MARK_SIZES[size];
-  const scale = size / MEDIUM_PERCENT;
+export function markSizeSpec(size: MarkSize | number) {
+  const scale = markPercent(size) / MEDIUM_PERCENT;
   const stops = [MARK_SIZES.small, MARK_SIZES.medium, MARK_SIZES.large];
   const above = stops.findIndex((stop) => stop.scale >= scale);
   if (above < 1) return { ...stops.at(above)!, scale };
-  const [a, b] = [stops[above - 1], stops[above]];
+  const [a, b] = stops.slice(above - 1);
   const t = (scale - a.scale) / (b.scale - a.scale);
   return { scale, gap: a.gap * (1 - t) + b.gap * t, rim: a.rim * (1 - t) + b.rim * t };
 }

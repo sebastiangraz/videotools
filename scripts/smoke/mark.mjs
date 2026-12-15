@@ -15,7 +15,7 @@ const MAX_CANVAS = { width: 1920, height: 1200 };
 const SCALES = [6, 3];
 const SIZES = SCALES.map((scale) => {
   const size = `smoke${scale}`;
-  MARK_SIZES[size] = { ...MARK_SIZES.large, scale, uncapped: true };
+  MARK_SIZES[size] = { ...MARK_SIZES.large, scale };
   return size;
 });
 const LOGO_SECONDS = 2;

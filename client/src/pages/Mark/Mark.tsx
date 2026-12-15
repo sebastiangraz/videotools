@@ -47,12 +47,6 @@ const SIZE_OPTIONS: { value: MarkSize; label: string }[] = [
   { value: "large", label: "Large" },
 ];
 
-const SIZE_FIELD = {
-  label: "Custom size",
-  range: MARK_SIZE_RANGE,
-  format: { style: "unit", unit: "percent", maximumFractionDigits: 0 },
-} as const;
-
 const STYLE_OPTIONS: { value: MarkStyle; label: string }[] = [
   { value: "plain", label: "Plain" },
   { value: "glass", label: "Glass" },
@@ -68,16 +62,9 @@ const DEBUG_VIEWS: { value: Exclude<MarkView, "render">; label: string }[] = [
   { value: "rim", label: "Rim only" },
 ];
 
-const TUNED: MarkTuning = {
-  coreGain: MARK.coreGain,
-  thinRefract: MARK.thinRefract,
-  lightAngle: MARK.lightAngle,
-  debossLightAngle: MARK.debossLightAngle,
-  metalLightAngle: MARK.metalLightAngle,
-  metalRoughness: MARK.metalRoughness,
-  metalAmbience: MARK.metalAmbience,
-  metalSolid: MARK.metalSolid,
-};
+const TUNED = Object.fromEntries(
+  Object.keys(MARK_TUNING).map((key) => [key, MARK[key as keyof MarkTuning]]),
+) as MarkTuning;
 const TUNING_KNOBS = (
   [
     { key: "coreGain", label: "Core gain", step: 1 },
@@ -328,9 +315,11 @@ export const Mark = () => {
               value={size}
               onValueChange={setSize}
               field={{
-                ...SIZE_FIELD,
+                label: "Custom size",
                 value: markPercent(size),
                 onValueChange: setSize,
+                range: MARK_SIZE_RANGE,
+                format: { style: "unit", unit: "percent", maximumFractionDigits: 0 },
               }}
               disabled={run.busy}
             />

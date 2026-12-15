@@ -18,7 +18,7 @@ import {
   stubProperties,
 } from "@src/test/media";
 import { InputError } from "@videotools/core/errors";
-import { MARK } from "@videotools/core/tools/mark-config";
+import { MARK, MARK_TUNING } from "@videotools/core/tools/mark-config";
 import { runEngine } from "@src/engine";
 import type { EngineRequest } from "@src/engine/worker";
 import { SCRUB_FRAMES } from "./useMarkPreview";
@@ -240,16 +240,9 @@ describe("Mark", () => {
     await pickSource(user, file("clip.mp4", "video/mp4"));
     await pickLogo(user);
     await waitFor(() => expect(renderMock).toHaveBeenCalledTimes(1));
-    const tuned = {
-      coreGain: MARK.coreGain,
-      thinRefract: MARK.thinRefract,
-      lightAngle: MARK.lightAngle,
-      debossLightAngle: MARK.debossLightAngle,
-      metalLightAngle: MARK.metalLightAngle,
-      metalRoughness: MARK.metalRoughness,
-      metalAmbience: MARK.metalAmbience,
-      metalSolid: MARK.metalSolid,
-    };
+    const tuned = Object.fromEntries(
+      Object.keys(MARK_TUNING).map((key) => [key, MARK[key as keyof typeof MARK_TUNING]]),
+    );
     expect(tuning(0)).toEqual(tuned);
 
     await user.click(document.body);
@@ -429,7 +422,6 @@ describe("Mark", () => {
     const user = userEvent.setup();
     stubVideo();
     stubEngine();
-    const lastPreview = () => previewed(vi.mocked(runEngine).mock.calls.length - 1);
 
     await renderApp("/mark");
     await showCommandLine(user);
@@ -444,7 +436,9 @@ describe("Mark", () => {
     await user.click(field);
     await user.keyboard("50");
     expect(screen.getByRole("button", { name: /small/i })).toHaveAttribute("aria-pressed", "false");
-    await waitFor(() => expect(lastPreview()).toMatchObject({ size: 50 }));
+    await waitFor(() =>
+      expect(previewed(vi.mocked(runEngine).mock.calls.length - 1)).toMatchObject({ size: 50 }),
+    );
     expect(
       screen.getByText(
         'npx @videotools/cli MARK "clip.mp4" --logo "logo.png" --position bottom-right --size 50 --style glass --quality 100',

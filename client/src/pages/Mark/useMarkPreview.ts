@@ -22,6 +22,9 @@ const PREVIEW_MAX_WIDTH = 1280;
 
 export const SCRUB_FRAMES = 7;
 
+// Looks whose renders are kept, the oldest dropped first: each holds a set.
+const CACHED_LOOKS = 20;
+
 // 0, 1/n, 2/n… of the clip: the end itself rarely seeks to a drawable frame.
 export const scrubTimes = (duration: number): number[] => {
   const count = duration > 0 ? SCRUB_FRAMES : 1;
@@ -127,6 +130,8 @@ export function useMarkPreview(
         // A round passed over still lands here, maybe while this one waited.
         const renders = cache.renders.get(look) ?? (await runEngine({ preview: request }));
         cache.renders.set(look, renders);
+        if (cache.renders.size > CACHED_LOOKS)
+          cache.renders.delete(cache.renders.keys().next().value!);
         if (stale) return;
         show(renders);
       } catch (err: unknown) {
