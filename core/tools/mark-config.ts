@@ -142,8 +142,8 @@ export const MARK = {
   // others.
   metalLightHeight: 45,
   // Metal roughness from chrome at 0 to sandblasted at 1: it blurs the
-  // reflection, spreads and dims the highlight and adds grain.
-  metalRoughness: 1, // 0.2
+  // reflection, and up to half spreads and dims the highlight and adds grain.
+  metalRoughness: 0.66, // 0.1
   // Metal depth at the largest size: the glass's slope, 1 at its steepest,
   // times this is the tangent of the surface's tilt, so more rounds the
   // strokes further in from their edges and stands the edges up.
@@ -160,7 +160,7 @@ export const MARK = {
   metalReflectRatio: 1.33, // 1
   // Metal reflection blur fraction of the logo width and height minimum, at
   // roughness 1.
-  metalBlurRatio: 0.1, // 0.1
+  metalBlurRatio: 0.2, // 0.2
   // Metal solidity where it faces up, easing to none where it tilts 45° and
   // mirrors the horizon: the backdrop it mirrors there averaged out (blurred
   // as far as it reaches) rather than seen through.
@@ -196,11 +196,11 @@ export const MARK = {
     { offsetRatio: 0.0085, blurRatio: 0.006, opacity: 0.24 },
     { offsetRatio: 0.004, blurRatio: 0.003, opacity: 0.16 },
   ] as { offsetRatio: number; blurRatio: number; opacity: number }[],
-  // Metal highlight opacity at roughness 0, fading out by 1.
+  // Metal highlight opacity at roughness 0, fading out by 0.5.
   metalShine: 1, // 1
-  // Metal highlight sharpness at roughness 0, easing to 1 by roughness 1.
+  // Metal highlight sharpness at roughness 0, easing to 1 by roughness 0.5.
   metalGloss: 100, // 300
-  // Metal grain at roughness 1, from none at 0 to 100.
+  // Metal grain at roughness 0.5 and up, from none at 0 to 100.
   metalGrain: 40, // 30
 
   // Rotation seconds at each position, fades included, at least: the clip

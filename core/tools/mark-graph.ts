@@ -426,15 +426,16 @@ export function watermarkGraph(
   // blur's half) and none deep inside. Hard lit over
   // that: dark at the horizon, the sky brightening towards the light and the
   // ground easing back to the backdrop down the side, and a highlight where it
-  // mirrors the light, narrow at roughness 0, spread and gone by 1. Occluded
+  // mirrors the light, narrow at roughness 0, spread and gone by 0.5. Occluded
   // in from its edges, the logo blurred, moved towards the light and inverted:
   // most on the far side, none on a stroke too thin for a bevel (coreGain),
-  // which it would fill. Grain by the roughness. Under it the drop shadows,
-  // cast away from the light, black over black, so each screens into the
-  // alpha below as box-shadow layers do. The maps are once only.
+  // which it would fill. Grain by the roughness, full by 0.5. Under it the
+  // drop shadows, cast away from the light, black over black, so each screens
+  // into the alpha below as box-shadow layers do. The maps are once only.
   if (style === "metal" && view === "render") {
     const side = Math.min(LW, LH);
     const rough = M.metalRoughness;
+    const half = Math.min(1, 2 * rough);
     const unit = MID - 1;
     // In proportion to the size's percentage, from small's to the largest.
     const [p0, p1] = [markPercent("small"), MARK_SIZE_RANGE[1]];
@@ -457,7 +458,7 @@ export function watermarkGraph(
     const [sky, ground] = [M.metalSky, M.metalGround];
     // The foot, where it is upright, mirrors R·L = -sin(height).
     const studio = `if(gte(ld(1),0),${sky + ground}*ld(1)-${ground},-${ground}*pow(1-clip(-ld(1)/${hs.toFixed(4)},0,1),2))`;
-    const specular = `${(M.metalShine * (1 - rough)).toFixed(3)}*pow(max(0,ld(1)),${(M.metalGloss ** (1 - rough)).toFixed(2)})`;
+    const specular = `${(M.metalShine * (1 - half)).toFixed(3)}*pow(max(0,ld(1)),${(M.metalGloss ** (1 - half)).toFixed(2)})`;
     const shade = `${facet};${MID}+${unit}*clip(${specular}+${studio},-1,1)`;
     // The occlusion's blur, moved towards the light by its share across the
     // frame (cos of its height), kept within the cell.
@@ -502,7 +503,7 @@ export function watermarkGraph(
       `[mk4]gblur=sigma=${occlusion.toFixed(2)}:steps=2,crop=${BW2}:${BH2}:${ox}:${oy},lut=c0='${FULL}-val'[around]`,
       `[around][k3]blend=all_mode=multiply[occluded]`,
       `[nx3][ny3]blend=all_expr='${shade}'[lit]`,
-      `[lit][occluded]blend=all_expr='clip(A-B*${((M.metalOcclusion * MID) / FULL).toPrecision(6)},0,${FULL})',format=gray,noise=alls=${Math.round(M.metalGrain * rough)}:allf=u,format=gbrp[shade]`,
+      `[lit][occluded]blend=all_expr='clip(A-B*${((M.metalOcclusion * MID) / FULL).toPrecision(6)},0,${FULL})',format=gray,noise=alls=${Math.round(M.metalGrain * half)}:allf=u,format=gbrp[shade]`,
       // The second input decides: multiplied under half, screened over it.
       `[tinted][shade]blend=all_mode=hardlight,format=gbrap[metal]`,
       `[mk3]${box2}[shape]`,
