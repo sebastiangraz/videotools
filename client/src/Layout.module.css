@@ -39,7 +39,7 @@
     grid-area: 1 / 2 / -1;
     border-inline: 1px solid var(--border-solid);
     pointer-events: none;
-    @media (max-width: 480px) {
+    @media (max-width: 560px) {
       --ease-end: 8rem;
       mask-image:
         linear-gradient(var(--ease-in-out-stops)), linear-gradient(to top, var(--ease-in-out-stops));
@@ -236,7 +236,7 @@
     transition-delay: 0s;
     translate: 0 0;
   }
-  @media (max-width: 480px) {
+  @media (max-width: 560px) {
     display: none;
   }
 }
