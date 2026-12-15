@@ -41,6 +41,10 @@ const grabFrame = ({ image, width, height }: Frame) =>
     canvas.toBlob(resolve, "image/jpeg", 0.9);
   });
 
+// Renders are only good for the code that made them, which a dev edit changes.
+let code = {};
+import.meta.hot?.on("vite:beforeUpdate", () => (code = {}));
+
 export function useMarkPreview(
   source: File | null,
   watermark: File | null,
@@ -69,14 +73,15 @@ export function useMarkPreview(
     setScrubIndex(0);
   }
 
-  // Renders by look, for these frames under this watermark.
+  // Renders by look, for these frames under this watermark and code.
   const [cache, setCache] = useState(() => ({
     frameBlobs,
     watermark,
+    code,
     renders: new Map<string, Blob[]>(),
   }));
-  if (cache.frameBlobs !== frameBlobs || cache.watermark !== watermark) {
-    setCache({ frameBlobs, watermark, renders: new Map() });
+  if (cache.frameBlobs !== frameBlobs || cache.watermark !== watermark || cache.code !== code) {
+    setCache({ frameBlobs, watermark, code, renders: new Map() });
   }
 
   const stays = route ? markStays(duration) : 1;
