@@ -195,6 +195,17 @@
       padding: 0 1.5ch;
     }
 
+    & > div:not([data-pressed]) {
+      box-shadow:
+        0 1px 0 0 color-mix(in srgb, var(--bg) 80%, transparent) inset,
+        0 1px 0 0 color-mix(in srgb, var(--fg) 4%, transparent);
+      background: linear-gradient(
+        to bottom,
+        color-mix(var(--fg) 2%, var(--bg)),
+        color-mix(var(--fg) 7%, var(--bg))
+      );
+    }
+
     & > [data-pressed] {
       anchor-name: --size;
     }
@@ -207,6 +218,20 @@
     }
   }
 }
+
+:root[data-theme-invert] {
+  .markSize > [role="group"] div:not([data-pressed]) {
+    box-shadow:
+      0 1px 0 0 color-mix(in srgb, var(--fg) 4%, transparent) inset,
+      0 1px 0 0 var(--bg);
+    background: linear-gradient(
+      to bottom,
+      color-mix(var(--fg) 12%, var(--bg)),
+      color-mix(var(--fg) 8%, var(--bg))
+    );
+  }
+}
+
 .markStyle {
   grid-area: 4 / 1 / span 2;
 }
