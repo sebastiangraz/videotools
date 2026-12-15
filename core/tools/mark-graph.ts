@@ -4,12 +4,13 @@ import { fixedRig, type MarkLight } from "./mark-light.js";
 import {
   MARK,
   MARK_POSITIONS,
-  MARK_SIZES,
+  MARK_SIZE_RANGE,
+  markPercent,
+  markSizeSpec,
   markStays,
   type AmbientGlow,
   type MarkPosition,
   type MarkSize,
-  type MarkSizeSpec,
   type MarkStyle,
   type MarkTuning,
   type MarkView,
@@ -44,6 +45,21 @@ const SOBEL = {
   y: [-1, -2, -1, 0, 0, 0, 1, 2, 1],
 };
 
+// Slope towards the light as one kernel (×100 for integer taps).
+const lightKernel = (deg: number) => {
+  const [lx, ly] = towards(deg);
+  return SOBEL.x.map((k, i) => Math.round(-100 * (k * lx + SOBEL.y[i] * ly))).join("|");
+};
+
+// 16-bit heightfields: at 8 bits their steps become rings across the glass,
+// and the lens's offsets can't pass ±127px.
+const FULL = 65535;
+const MID = 32768;
+
+// Refraction runs at 2×: remap moves whole pixels only, so at 1× the bevel
+// would step.
+const SS = 2;
+
 const MERGE_GBR = "mergeplanes=map0s=0:map0p=0:map1s=1:map1p=0:map2s=2:map2p=0:format=gbrp";
 
 // `margin` is the glass padding around the logo; `gap` its distance from the
@@ -51,7 +67,7 @@ const MERGE_GBR = "mergeplanes=map0s=0:map0p=0:map1s=1:map1p=0:map2s=2:map2p=0:f
 export function watermarkLayout(
   video: { width: number; height: number },
   bounds: { width: number; height: number },
-  size: MarkSize = "medium",
+  size: MarkSize | number = "medium",
   position: MarkPosition = "bottom-right",
 ): {
   VW: number;
@@ -67,7 +83,7 @@ export function watermarkLayout(
   // the patches must line up exactly.
   const VW = floorEven(video.width);
   const VH = floorEven(video.height);
-  const { scale, gap: gapScale, uncapped }: MarkSizeSpec = MARK_SIZES[size];
+  const { scale, gap: gapScale } = markSizeSpec(size);
   const mediumUnit = Math.sqrt(VW * VH);
   const unit = mediumUnit * scale;
 
@@ -77,12 +93,10 @@ export function watermarkLayout(
   const w = Math.sqrt(area * aspect);
   const h = Math.sqrt(area / aspect);
 
-  // uncapped still needs a safety margin
-  const span = uncapped ? 0.96 : MARK.maxSpan;
-  const clamp = Math.min(1, (span * VW) / w, (span * VH) / h);
+  const clamp = Math.min(1, (MARK.maxSpan * VW) / w, (MARK.maxSpan * VH) / h);
   const LW = floorEven(Math.round(w * clamp));
   const LH = floorEven(Math.round(h * clamp));
-  // Only bites on absurdly long frames: the cell must fit the frame.
+  // Bites near the cap or on absurdly long frames: the cell must fit the frame.
   const fit = (n: number) => Math.min(n, Math.floor((VW - LW) / 2), Math.floor((VH - LH) / 2));
   const gap = fit(Math.round(mediumUnit * MARK.paddingRatio * gapScale));
   // The padding gives way to the gap (cell stays inside) and takes its parity
@@ -142,7 +156,7 @@ export function watermarkGraph(
     bounds?: Bounds;
     base?: "yuv420p" | "rgba";
     pad?: string;
-    size?: MarkSize;
+    size?: MarkSize | number;
     position?: MarkPosition;
     view?: MarkView;
     route?: MarkPosition[];
@@ -152,7 +166,7 @@ export function watermarkGraph(
 ): string {
   const M = { ...MARK, ...tuning, ...MARK_BY_VIEW[view] };
   const layout = watermarkLayout(video, bounds, size, position);
-  const { VW, VH, LW, LH, margin } = layout;
+  const { VW, VH, LW, LH, margin, gap } = layout;
   // Given a route, the mark stops at each of its positions in turn, a stay
   // each, looping it. A clip of unknown length stays put.
   const rotating = route.length > 1 && video.duration > 0;
@@ -179,7 +193,7 @@ export function watermarkGraph(
     rotating
       ? `,format=gbrap[whole];${pad}crop=2:2,format=gbrap,geq=r=255:g=255:b=255:a='255*if(between(T,${fade},${video.duration - fade}),clip(min(${lap},${period}-${lap})/${fade},0,1),1)',scale=${w}:${h}:flags=neighbor[clock];[clock][whole]blend=all_mode=multiply`
       : "";
-  const shorter = Math.min(VW, VH) * MARK_SIZES[size].scale;
+  const shorter = Math.min(VW, VH) * markSizeSpec(size).scale;
   const trimmed = bounds.width < logo.width || bounds.height < logo.height;
   const trim = trimmed ? `,crop=${bounds.width}:${bounds.height}:${bounds.x}:${bounds.y}` : "";
 
@@ -240,6 +254,67 @@ export function watermarkGraph(
     ].join(";");
   }
 
+  // Pressed into the frame, its shape softened first. The depth steps sharply
+  // down into the logo (debossSharp of it) and rounds down a wall over a narrow
+  // blur, the surface sloping gently down to meet them over a wide one. It is
+  // lit off the depth's slope towards the light, falling off like a surface's
+  // light, as t/√(1+t²) of slope × gain: steep walls saturate, gentle slopes
+  // still show. The floor is shaded and occluded where it meets the walls, most
+  // in grooves and corners. The backdrop bends in as if seen from the light,
+  // moving towards it with the slope's depth, which stretches it over the lit
+  // walls. At 2×, as the lens; the maps are once only.
+  if (style === "deboss" && view === "render") {
+    const bend = M.debossBend;
+    const soft = shorter * M.debossShapeRatio;
+    // The slope, its bend and all, kept within the gap.
+    const slope = Math.min(shorter * M.debossSlopeRatio, gap / (3 + bend));
+    const reach = Math.ceil((3 + bend) * Math.hypot(slope, soft));
+    const R = Math.min(reach + ((reach + P) % 2), gap);
+    const [DW, DH] = [LW + 2 * R, LH + 2 * R];
+    const [DW2, DH2, LW2, LH2, R2] = [DW, DH, LW, LH, R].map((n) => n * SS);
+    const sigma = (blur: number) => `gblur=sigma=${(blur * SS).toFixed(2)}:steps=2`;
+    const wall = shorter * M.debossWallRatio;
+    // The rounded wall's steepest slope reads ±MID.
+    const lightScale =
+      (MID * Math.hypot(wall, soft) * SS * Math.sqrt(2 * Math.PI)) / (8 * 100 * FULL);
+    const [lx, ly] = towards(M.debossLightAngle);
+    const sampleAt = (c: "X" | "Y", along: number, last: number) =>
+      `geq=lum='round(clip(${c}-p(X,Y)*${((bend * slope * SS * along) / FULL).toPrecision(6)},0,${last}))'`;
+    const toLayer = `format=gray,scale=${DW}:${DH}:flags=bicubic,format=gbrp`;
+    const tone = `255-(255-val)*(255-val)*${(M.debossTint / 255).toPrecision(6)}`;
+    return [
+      `${pad}${open},split[base][src]`,
+      `[src]crop=${DW}:${DH}:${corner(R).join(":")},${toRgb}format=gbrp,scale=${DW2}:${DH2}:flags=bicubic[src2]`,
+      `[1:v]format=rgba${trim},scale=${LW2}:${LH2}:flags=lanczos,pad=${DW2}:${DH2}:${R2}:${R2}:color=black@0,format=rgba,alphaextract,format=gray,format=gray16le,${sigma(soft)},split=5[m1][m2][m3][m4][m5]`,
+      `[m2]${sigma(wall)}[wall]`,
+      `[m1][wall]blend=all_expr='${FULL}-A*${M.debossSharp}-B*${(1 - M.debossSharp).toFixed(3)}'[top]`,
+      `[m3]${sigma(slope)},split=4[w1][w2][w3][w4]`,
+      `[w1]lut=c0='${FULL}-val*${M.debossSlope}'[dip]`,
+      `[top][dip]blend=all_mode=multiply,split[h1][h2]`,
+      `[m5]${sigma(shorter * M.debossOcclusionRatio)}[around]`,
+      `[m4][around]blend=all_expr='A*(1-B/${FULL})*${M.debossOcclusion}'[occlusion]`,
+      // Floor shade and occlusion, screened.
+      `[h2][occlusion]blend=all_expr='${FULL}-(${FULL}-(${FULL}-A)*${(1 - M.debossShade).toFixed(3)})*(1-B/${FULL})'[dim]`,
+      `[h1]convolution=0m='${lightKernel(M.debossLightAngle)}':0rdiv=${lightScale.toPrecision(6)}:0bias=${MID},lut=c0='st(0,(val-${MID})*${(M.debossGain / MID).toPrecision(6)});${MID}+${MID}*ld(0)/sqrt(1+ld(0)*ld(0))',split[lit1][lit2]`,
+      `[lit1]lut=c0='clip(val-${MID},0,${MID})*${((M.debossHighlight * FULL) / MID).toPrecision(6)}',${toLayer}[lift]`,
+      // The shadow screened with the dimming.
+      `[lit2][dim]blend=all_expr='${FULL}-(${FULL}-clip(${MID}-A,0,${MID})*${((M.debossShadow * FULL) / MID).toPrecision(6)})*(1-B/${FULL})',${toLayer}[sink]`,
+      `[w2]${sampleAt("X", lx, DW2 - 1)}[mapx]`,
+      `[w3]${sampleAt("Y", ly, DH2 - 1)}[mapy]`,
+      `[src2][mapx][mapy]remap,scale=${DW}:${DH}:flags=bicubic,split[bent][tinted]`,
+      // Built-in blends only: an expression per pixel would cost more than the rest.
+      `[tinted]lutrgb=r='${tone}':g='${tone}':b='${tone}',split[c1][c2]`,
+      `[c1][lift]blend=all_mode=multiply[light]`,
+      `[c2][sink]blend=all_mode=multiply[dark]`,
+      `[bent][light]blend=all_mode=addition[lifted]`,
+      `[lifted][dark]blend=all_mode=subtract,format=gbrap[pressed]`,
+      // Only what it reaches changes: no conversion round trip leaves a box.
+      `[w4]lut=c0='clip(val*64,0,${FULL})',format=gray,scale=${DW}:${DH}:flags=bicubic[reached]`,
+      `[pressed][reached]alphamerge${fading(DW, DH)}${fromRgb}[cell]`,
+      `[base][cell]${onto(corner(R))}[out]`,
+    ].join(";");
+  }
+
   const sigma = (shorter * M.blurRatio).toFixed(2);
   const minSigma = (shorter * M.minBlurRatio).toFixed(2);
   const rimSigma = (shorter * M.rimBlurRatio).toFixed(2);
@@ -251,7 +326,7 @@ export function watermarkGraph(
   const [SW, SH] = [LW + 2 * S, LH + 2 * S];
   // One erosion pass per px, sized off the frame so a hairline stays one. A
   // fractional part blends in one more pass: an antialiased sub-pixel line.
-  const rimWidth = Math.max(1, Math.round(Math.min(VW, VH) / HD_HEIGHT)) * MARK_SIZES[size].rim;
+  const rimWidth = Math.max(1, Math.round(Math.min(VW, VH) / HD_HEIGHT)) * markSizeSpec(size).rim;
   const rimPx = Math.floor(rimWidth + 1e-6);
   const rimPart = rimWidth - rimPx;
   const erode = (passes: number) => Array<string>(passes).fill("erosion").join(",");
@@ -264,15 +339,8 @@ export function watermarkGraph(
           `[er1][er3]blend=all_expr='A+(B-A)*${rimPart.toFixed(3)}'[eroded]`,
         ];
 
-  // Refraction runs at 2×: remap moves whole pixels only, so at 1× the bevel
-  // would step.
-  const SS = 2;
   const [CW2, CH2, LW2, LH2, P2, BW2, BH2] = [CW, CH, LW, LH, P, BW, BH].map((n) => n * SS);
   const box2 = `crop=${BW2}:${BH2}:${P2 - G * SS}:${P2 - G * SS}`;
-  // 16-bit lens: at 8 bits the heightfield's steps become rings across the
-  // glass, and offsets can't pass ±127px.
-  const FULL = 65535;
-  const MID = 32768;
   // Wide + narrow blur, averaged: half height on a straight edge. Edge slope
   // is FULL/(σ√2π); the narrow one is 3× steeper, so the mean's 2×. Left
   // unclipped: clipping each blur at the edge's half height creased it along
@@ -303,10 +371,16 @@ export function watermarkGraph(
     const scale = shift / (8 * edgeSlope);
     return `convolution=0m='${SOBEL[axis].join(" ")}':0rdiv=${scale.toPrecision(6)}:0bias=${MID}`;
   };
-  // Field [<field>]'s slope on `axis`, down to thinRefract of it as the core
-  // gain [k<n>] fades.
-  const lensSlope = (axis: "x" | "y", n: number, field: string, shift: number) =>
-    `[${field}]${sobel(axis, shift)}[s${axis}];[s${axis}][k${n}]blend=all_expr='${MID}+(A-${MID})*(${M.thinRefract}+B*${((1 - M.thinRefract) / FULL).toPrecision(6)})'`;
+  // Field [<field>]'s slope on `axis`, `thin` of it as the core gain [k<n>]
+  // fades; clipped, as a blend expression wraps.
+  const lensSlope = (
+    axis: "x" | "y",
+    n: number,
+    field: string,
+    shift: number,
+    thin = M.thinRefract,
+  ) =>
+    `[${field}]${sobel(axis, shift)}[s${axis}];[s${axis}][k${n}]blend=all_expr='clip(${MID}+(A-${MID})*(${thin}+B*${((1 - thin) / FULL).toPrecision(6)}),0,${FULL})'`;
   // Offsets in 1/SUB px so the chroma split scales them before rounding.
   const SUB = 8;
   // remap coordinates into the cell, mirrored back in at its edges.
@@ -332,6 +406,106 @@ export function watermarkGraph(
       `[base][cell]${onto(corner(G))}[out]`,
     ].join(";");
   }
+
+  // Chrome on the glass's depth, its slope × metalDepth the tangent of the
+  // surface's tilt θ. It mirrors a sky around the light and the backdrop as
+  // ground, the horizon between them where the mirrored view is side-on to the
+  // light, so further down the sides that face it. The ground is the backdrop
+  // out along the mirrored view, furthest at the horizon and back at the foot.
+  // It is grey but for the ambience's share of the backdrop's colour in from
+  // the edges: the logo blurred and inverted, full at the edge (the blur's
+  // half) and none deep inside. Hard lit over that: dark at the horizon, the
+  // sky brightening towards the light, the ground easing back to the backdrop
+  // down the side, and a highlight where it mirrors the light. Occluded in
+  // from its edges, the logo blurred, moved towards the light and inverted,
+  // but not on a stroke too thin for a bevel (coreGain), which it would fill.
+  // Under it the drop shadows, black over black, so each screens into the
+  // alpha below as box-shadow layers do. The maps are once only.
+  if (style === "metal" && view === "render") {
+    const side = Math.min(LW, LH);
+    const rough = M.metalRoughness;
+    const half = Math.min(1, 2 * rough);
+    const unit = MID - 1;
+    // In proportion to the size's percentage, from small's to the largest.
+    const [p0, p1] = [markPercent("small"), MARK_SIZE_RANGE[1]];
+    const k =
+      M.metalDepthSmall +
+      ((M.metalDepth - M.metalDepthSmall) * (markPercent(size) - p0)) / (p1 - p0);
+    const [lx, ly] = towards(M.metalLightAngle);
+    const [hc, hs] = [Math.cos, Math.sin].map((f) => f((M.metalLightHeight * Math.PI) / 180));
+    // Sampled outwards, against the slope.
+    const reach = (-side * M.metalReflectRatio * SS * SUB) / unit;
+    // The slope's tangent squared (tan²θ) from slopes A and B.
+    const tan2 = `${k * k}*((A-${MID})*(A-${MID})+(B-${MID})*(B-${MID}))/${unit * unit}`;
+    // The mirrored view's reach along A's axis: sin2θ of the slope's share.
+    const across = `blend=all_expr='${MID}+(A-${MID})*${2 * k}/(1+${tan2})'`;
+    // cos²θ, and the mirrored view towards the light (R·L), -1 to 1.
+    const facet = [
+      `st(0,1/(1+${tan2}))`,
+      `st(1,ld(0)*${(-2 * k * hc).toFixed(4)}*((A-${MID})*${lx.toFixed(4)}+(B-${MID})*${ly.toFixed(4)})/${unit}+(2*ld(0)-1)*${hs.toFixed(4)})`,
+    ].join(";");
+    const [sky, ground] = [M.metalSky, M.metalGround];
+    // The foot, where it is upright, mirrors R·L = -sin(height).
+    const studio = `if(gte(ld(1),0),${sky + ground}*ld(1)-${ground},-${ground}*pow(1-clip(-ld(1)/${hs.toFixed(4)},0,1),2))`;
+    const specular = `${(M.metalShine * (1 - half)).toFixed(3)}*pow(max(0,ld(1)),${(M.metalGloss ** (1 - half)).toFixed(2)})`;
+    const shade = `${facet};${MID}+${unit}*clip(${specular}+${studio},-1,1)`;
+    // The occlusion's blur, moved towards the light by its share across the
+    // frame (cos of its height), kept within the cell.
+    const occlusion = side * M.metalOcclusionRatio * SS;
+    const room = P2 - G * SS;
+    const [ox, oy] = [lx, ly].map(
+      (l) => room - Math.max(-room, Math.min(room, Math.round(occlusion * hc * l))),
+    );
+    const tint = side * M.metalAmbienceRatio * SS;
+    const floor = 255 * M.metalFloor;
+    const lift = `if(lt(val,${2 * floor}),${floor}+val*val/${4 * floor},val)`;
+    const casts = M.metalShadows;
+    const fall = Math.ceil(
+      side * Math.max(0, ...casts.map((c) => c.offsetRatio + 3 * c.blurRatio)),
+    );
+    const F = fall + ((fall + P) % 2);
+    const [FW, FH] = [LW + 2 * F, LH + 2 * F];
+    const shadow = casts.map(
+      ({ offsetRatio, blurRatio, opacity }, i) =>
+        `[c${i}]${scaleLogo},pad=${FW}:${FH}:${Math.round(F - side * offsetRatio * lx)}:${Math.round(F - side * offsetRatio * ly)}:color=black@0,format=gbrap,gblur=sigma=${(side * blurRatio).toFixed(2)}:steps=2,colorchannelmixer=rr=0:gg=0:bb=0:aa=${opacity}${i ? `[d${i}];[s${i - 1}][d${i}]blend=all_mode=screen` : ""}[s${i}]`,
+    );
+    return [
+      `${pad}${open},split[base][src]`,
+      `[src]crop=${CW}:${CH}:${CX}:${CY},${toRgb}format=gbrp,gblur=sigma=${(side * M.metalBlurRatio * rough).toFixed(2)}:steps=2,lut=c0='${lift}':c1='${lift}':c2='${lift}',split[near][far]`,
+      `[near]scale=${CW2}:${CH2}:flags=bicubic[cell2]`,
+      // So wide a blur loses nothing an eighth the size.
+      `[far]${box},scale=${Math.ceil(BW / 8)}:${Math.ceil(BH / 8)}:flags=area,gblur=sigma=${((side * M.metalReflectRatio) / 8).toFixed(2)}:steps=2,scale=${BW2}:${BH2}:flags=bilinear[average]`,
+      `[1:v]format=rgba${trim},split=${casts.length + 1}[lens]${casts.map((_, i) => `[c${i}]`).join("")}`,
+      `[lens]${lensMask(5)}`,
+      ...heightfield(",split[h1][h2]", 3),
+      `${lensSlope("x", 1, "h1", unit, M.metalThin)},split=4[nx1][nx2][nx3][nx4]`,
+      `${lensSlope("y", 2, "h2", unit, M.metalThin)},split=4[ny1][ny2][ny3][ny4]`,
+      `[nx1][ny1]${across},${sampleAt("x", reach)}[mapx]`,
+      `[ny2][nx2]${across},${sampleAt("y", reach)}[mapy]`,
+      // How far up the mirrored view points: cos2θ.
+      `[nx4][ny4]blend=all_expr='st(0,${tan2});${FULL * M.metalSolid}*clip((1-ld(0))/(1+ld(0)),0,1)',format=gray,format=gbrp[solid]`,
+      `[cell2][mapx][mapy]remap[seen]`,
+      `[seen][average][solid]maskedmerge,split[mirror][colour]`,
+      `[mk5]gblur=sigma=${tint.toFixed(2)}:steps=2,${box2},lut=c0='min(2*(${FULL}-val),${FULL})*${M.metalAmbience}',format=gray,format=gbrp[tint]`,
+      `[mirror]colorchannelmixer=${saturation(0)}[grey]`,
+      `[grey][colour][tint]maskedmerge[tinted]`,
+      `[mk4]gblur=sigma=${occlusion.toFixed(2)}:steps=2,crop=${BW2}:${BH2}:${ox}:${oy},lut=c0='${FULL}-val'[around]`,
+      `[around][k3]blend=all_mode=multiply[occluded]`,
+      `[nx3][ny3]blend=all_expr='${shade}'[lit]`,
+      // noise takes no gray and seeds each plane apart: back to gray keeps one grain.
+      `[lit][occluded]blend=all_expr='clip(A-B*${((M.metalOcclusion * MID) / FULL).toPrecision(6)},0,${FULL})',format=gray,noise=alls=${Math.round(M.metalGrain * half)}:allf=u,format=gray,format=gbrp[shade]`,
+      // The second input decides: multiplied under half, screened over it.
+      `[tinted][shade]blend=all_mode=hardlight,format=gbrap[metal]`,
+      `[mk3]${box2}[shape]`,
+      `[metal][shape]alphamerge,scale=${BW}:${BH}:flags=bicubic${fading(BW, BH)}${fromRgb}[cell]`,
+      ...shadow,
+      casts.length
+        ? `[s${casts.length - 1}]format=gbrap${fading(FW, FH)}${fromRgb}[shadow];[base][shadow]${onto(corner(F))}[shaded]`
+        : "[base]null[shaded]",
+      `[shaded][cell]${onto(corner(G))}[out]`,
+    ].join(";");
+  }
+
   const chroma = { r: 1 - M.chroma, g: 1, b: 1 + M.chroma };
   // The logo's centre where it stands at `time`, for the light's direction.
   const centreAt = (time: number): [number, number] => {
@@ -348,13 +522,8 @@ export function watermarkGraph(
         fps: video.fps ?? DEFAULT_FPS,
       })
     : fixedRig(M.lightAngle);
-  // Slope towards the light as one kernel (×100 for integer taps), scaled like
-  // the lens so the steepest edge reads the cosine to the light, ±1 facing it
-  // or away.
-  const lightKernel = (deg: number) => {
-    const [lx, ly] = towards(deg);
-    return SOBEL.x.map((k, i) => Math.round(-100 * (k * lx + SOBEL.y[i] * ly))).join("|");
-  };
+  // Scaled like the lens so the steepest edge reads the cosine to the light,
+  // ±1 facing it or away.
   const lightScale = MID / (8 * 100 * edgeSlope);
   const lighting = `${rig.follow("convolution", { "0m": lightKernel })}=0m='${lightKernel(rig.angle)}':0rdiv=${lightScale.toPrecision(6)}:0bias=${MID}`;
   // Rim and glint are their own layers on either side of side-on, rimGap/2

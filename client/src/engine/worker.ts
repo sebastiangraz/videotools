@@ -98,3 +98,8 @@ self.onmessage = async ({ data }: MessageEvent<EngineJob | "stop">) => {
     );
   }
 };
+
+// Nothing imports this worker, so an edit to a module it shares with the page
+// (mark-config.ts) would otherwise reload the page; the next job's worker
+// loads the edited code itself.
+import.meta.hot?.accept();

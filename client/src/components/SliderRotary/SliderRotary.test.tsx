@@ -117,3 +117,9 @@ describe("SliderRotary wheel", () => {
     expect(screen.getByText("Value 50")).toBeDefined();
   });
 });
+
+it("points at its value as an angle when it sweeps all the way round", () => {
+  render(<Knob min={-180} max={180} initial={-60} sweep={360} />);
+  const dial = document.querySelector<HTMLElement>('[data-part="dial"]')!;
+  expect(parseFloat(dial.style.getPropertyValue("--angle"))).toBeCloseTo(-60);
+});

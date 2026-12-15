@@ -13,7 +13,7 @@ export const MARK = {
   // Long logo area exponent from equal area at 0 to equal short side at 1.
   elongationGain: 0.5,
   // Long logo side cap fraction of the matching frame side.
-  maxSpan: 0.33,
+  maxSpan: 0.96,
   // Edge gap and glass padding fraction of the width and height geometric mean.
   paddingRatio: 0.05,
 
@@ -94,6 +94,115 @@ export const MARK = {
   // Blur style logo pixel opacity over the frost.
   blurLogoOpacity: 0.05,
 
+  // Deboss light direction in degrees clockwise from the top, apart from the
+  // glass's.
+  debossLightAngle: 13,
+  // Deboss shape blur fraction of the width and height minimum: how soft the
+  // whole stamp is, its sharp step and the floor's occlusion included.
+  debossShapeRatio: 0.0006,
+  // Deboss wall share that steps sharply down at the logo's edge; the rest
+  // rounds down over debossWallRatio.
+  debossSharp: 0.4,
+  // Deboss wall blur fraction of the width and height minimum: how rounded
+  // its top and bottom edges are.
+  debossWallRatio: 0.003,
+  // Deboss downward slope blur fraction of the width and height minimum: how
+  // far out the surface starts falling towards the logo.
+  debossSlopeRatio: 0.016,
+  // Deboss bend: how far the backdrop on the floor moves towards the light,
+  // in slope blurs. Past ~2.5 it folds over the lit walls.
+  debossBend: 1.33,
+  // Deboss occlusion blur fraction of the width and height minimum: how far
+  // across the floor it darkens from the walls.
+  debossOcclusionRatio: 0.012,
+  // Deboss occlusion opacity, in a groove too narrow for any floor.
+  debossOcclusion: 0.18,
+  // Deboss colour of the light its highlight adds and its shadow takes away:
+  // white at 0 (plus-lighter, plus-darker); at 1 the backdrop screened with
+  // itself, its own colour where it is dark and white where it is light, so a
+  // dark backdrop keeps a dim light in its hue and a light one a deep shadow.
+  debossTint: 0.68,
+  // Deboss downward slope share of the full depth.
+  debossSlope: 0.7,
+  // Deboss light gain on the slope: more saturates more of the wall and lifts
+  // the downward slope.
+  debossGain: 1,
+  // Deboss floor brightness multiplier.
+  debossShade: 0.95,
+  // Deboss shadow opacity where the wall faces straight away from the light.
+  debossShadow: 0.66,
+  // Deboss highlight opacity where the wall faces straight into the light.
+  debossHighlight: 0.66,
+
+  // Metal light direction in degrees clockwise from the top, apart from the
+  // glass's.
+  metalLightAngle: -13, // -45
+  // Metal light height in degrees up from the frame: lower leaves the sky
+  // further round the sides facing the light and the ground further up the
+  // others.
+  metalLightHeight: 45,
+  // Metal roughness from chrome at 0 to sandblasted at 1: it blurs the
+  // reflection, and up to half spreads and dims the highlight and adds grain.
+  metalRoughness: 0.66, // 0.1
+  // Metal depth at the largest size: the glass's slope, 1 at its steepest,
+  // times this is the tangent of the surface's tilt, so more rounds the
+  // strokes further in from their edges and stands the edges up.
+  metalDepth: 2.75, // 3
+  // Metal depth at small's size, the depth in proportion to the size's
+  // percentage between the two: shallower reads clearer on a small mark.
+  metalDepthSmall: 1.125,
+  // Metal depth multiplier on a stroke too thin for a bevel (coreGain), whose
+  // blurs barely rise.
+  metalThin: 1,
+  // Metal reflection reach fraction of the logo width and height minimum,
+  // where it tilts 45° and mirrors the horizon: how far out it mirrors the
+  // backdrop it faces.
+  metalReflectRatio: 1.33, // 1
+  // Metal reflection blur fraction of the logo width and height minimum, at
+  // roughness 1.
+  metalBlurRatio: 0.2,
+  // Metal solidity where it faces up, easing to none where it tilts 45° and
+  // mirrors the horizon: the backdrop it mirrors there averaged out (blurred
+  // as far as it reaches) rather than seen through.
+  metalSolid: 0.8,
+  // Metal studio floor: the lightness it mirrors over black, easing to the
+  // backdrop as is at twice it, so it shows on the darkest and leaves the
+  // light untouched.
+  metalFloor: 0.16,
+  // Metal share of the backdrop's colour it takes on at its edges, from grey
+  // at 0.
+  metalAmbience: 0.96,
+  // Metal ambience blur fraction of the logo width and height minimum: how far
+  // in from the edges it takes on colour, grey beyond.
+  metalAmbienceRatio: 0.1,
+  // Metal sky opacity where it mirrors the light, the sky darkening from
+  // there down to the horizon.
+  metalSky: 0.9,
+  // Metal darkening at the horizon, easing down the ground to none at the
+  // edge's foot, where it mirrors the backdrop beside it.
+  metalGround: 0.6,
+  // Metal occlusion blur fraction of the logo width and height minimum: how
+  // far in from the edges it darkens, moved that far towards the light so the
+  // far side darkens most.
+  metalOcclusionRatio: 0.016,
+  // Metal occlusion opacity at the edge.
+  metalOcclusion: 0.6,
+  // Metal drop shadows, laid as layers cast away from the light: each the logo
+  // offset and blurred (σ) by fractions of the logo width and height minimum.
+  metalShadows: [
+    { offsetRatio: 0.1325, blurRatio: 0.135, opacity: 0.28 },
+    { offsetRatio: 0.0658, blurRatio: 0.04, opacity: 0.14 },
+    { offsetRatio: 0.0324, blurRatio: 0.017, opacity: 0.1 },
+    { offsetRatio: 0.0085, blurRatio: 0.006, opacity: 0.24 },
+    { offsetRatio: 0.004, blurRatio: 0.003, opacity: 0.16 },
+  ],
+  // Metal highlight opacity at roughness 0, fading out by 0.5.
+  metalShine: 1,
+  // Metal highlight sharpness at roughness 0, easing to 1 by roughness 0.5.
+  metalGloss: 100, // 300
+  // Metal grain at roughness 0.5 and up, from none at 0 to 100.
+  metalGrain: 30, // 30
+
   // Rotation seconds at each position, fades included, at least: the clip
   // divides into equal stays.
   rotateCadence: 2,
@@ -108,18 +217,34 @@ export const MARK = {
 export const markStays = (duration: number) =>
   Math.max(2, Math.floor((Math.round(duration * 1e6) + 5e3) / (1e6 * MARK.rotateCadence)));
 
-// `uncapped` lifts the maxSpan cap, the logo kept only inside the frame.
-export type MarkSizeSpec = { scale: number; gap: number; rim: number; uncapped?: boolean };
-
 export const MARK_SIZES = {
-  small: { scale: 0.66, gap: 1.2, rim: 0.66 },
+  small: { scale: 0.5, gap: 1.2, rim: 0.66 },
   medium: { scale: 1, gap: 1, rim: 1 },
   large: { scale: 2, gap: 1, rim: 1 },
-  dev: { scale: 3, gap: 1, rim: 1.33 },
 };
 export type MarkSize = keyof typeof MARK_SIZES;
 export const isMarkSize = (value: unknown): value is MarkSize =>
   typeof value === "string" && Object.hasOwn(MARK_SIZES, value);
+
+// A size as a number: a percentage, its scale in proportion, medium at
+// MEDIUM_PERCENT.
+export const MARK_SIZE_RANGE = [1, 100] as const;
+const MEDIUM_PERCENT = 20;
+
+export const markPercent = (size: MarkSize | number): number =>
+  typeof size === "number" ? size : MARK_SIZES[size].scale * MEDIUM_PERCENT;
+
+// A percentage takes its gap and rim from the sizes either side of its scale
+// (the end ones' past them).
+export function markSizeSpec(size: MarkSize | number) {
+  const scale = markPercent(size) / MEDIUM_PERCENT;
+  const stops = [MARK_SIZES.small, MARK_SIZES.medium, MARK_SIZES.large];
+  const above = stops.findIndex((stop) => stop.scale >= scale);
+  if (above < 1) return { ...stops.at(above)!, scale };
+  const [a, b] = stops.slice(above - 1);
+  const t = (scale - a.scale) / (b.scale - a.scale);
+  return { scale, gap: a.gap * (1 - t) + b.gap * t, rim: a.rim * (1 - t) + b.rim * t };
+}
 
 // Where along the frame's width and height the logo sits, 0 to 1.
 export const MARK_POSITIONS = {
@@ -156,7 +281,7 @@ export const shuffleRoute = (start: MarkPosition): MarkPosition[] => {
   return route;
 };
 
-export const MARK_STYLES = ["plain", "glass", "blur"] as const;
+export const MARK_STYLES = ["plain", "glass", "blur", "deboss", "metal"] as const;
 export type MarkStyle = (typeof MARK_STYLES)[number];
 export const isMarkStyle = (value: unknown): value is MarkStyle =>
   MARK_STYLES.includes(value as MarkStyle);
@@ -170,5 +295,11 @@ export const isMarkView = (value: unknown): value is MarkView =>
 export const MARK_TUNING = {
   coreGain: [1, 40],
   thinRefract: [0, 1],
+  lightAngle: [-180, 180],
+  debossLightAngle: [-180, 180],
+  metalLightAngle: [-180, 180],
+  metalRoughness: [0, 1],
+  metalAmbience: [0, 1],
+  metalSolid: [0, 1],
 } satisfies Partial<Record<keyof typeof MARK, [number, number]>>;
 export type MarkTuning = Partial<Record<keyof typeof MARK_TUNING, number>>;

@@ -266,8 +266,8 @@ button {
 
   background-color: var(--bg-1);
   background-image:
-    radial-gradient(farthest-side at 30% 10%, var(--bg-1) 40%, var(--border-solid) 130%),
-    radial-gradient(farthest-corner at 70% 60%, var(--bg-1) 55%, var(--border-solid) 110%);
+    radial-gradient(farthest-side at 30% 10%, var(--bg-1) 40%, var(--border) 130%),
+    radial-gradient(farthest-corner at 70% 60%, var(--bg-1) 55%, var(--border-subtle) 110%);
   background-blend-mode: lighten;
   background-position: 50% 20%;
   background-size:

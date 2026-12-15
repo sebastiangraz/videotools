@@ -18,7 +18,7 @@ import {
   stubProperties,
 } from "@src/test/media";
 import { InputError } from "@videotools/core/errors";
-import { MARK } from "@videotools/core/tools/mark-config";
+import { MARK, MARK_TUNING } from "@videotools/core/tools/mark-config";
 import { runEngine } from "@src/engine";
 import type { EngineRequest } from "@src/engine/worker";
 import { SCRUB_FRAMES } from "./useMarkPreview";
@@ -84,6 +84,8 @@ describe("Mark", () => {
     expect(screen.getByRole("button", { name: /glass/i })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: /plain/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /blur/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /deboss/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /metal/i })).toBeInTheDocument();
   });
 
   it("takes a photo as the mark source and previews it off its decoded frame", async () => {
@@ -220,9 +222,12 @@ describe("Mark", () => {
     expect(rim).toBeChecked();
     expect(clear).not.toBeChecked();
 
-    await user.keyboard("{Shift>}D{/Shift}");
+    // Off a look not rendered yet, so leaving asks the engine
+    await user.click(screen.getByRole("button", { name: /blur/i }));
     await waitFor(() => expect(renderMock).toHaveBeenCalledTimes(5));
-    expect(view(4)).toBe("render");
+    await user.keyboard("{Shift>}D{/Shift}");
+    await waitFor(() => expect(renderMock).toHaveBeenCalledTimes(6));
+    expect(view(5)).toBe("render");
   });
 
   it("previews with the tuning turned from debug mode, and the tuned one once debug mode is left", async () => {
@@ -235,7 +240,9 @@ describe("Mark", () => {
     await pickSource(user, file("clip.mp4", "video/mp4"));
     await pickLogo(user);
     await waitFor(() => expect(renderMock).toHaveBeenCalledTimes(1));
-    const tuned = { coreGain: MARK.coreGain, thinRefract: MARK.thinRefract };
+    const tuned = Object.fromEntries(
+      Object.keys(MARK_TUNING).map((key) => [key, MARK[key as keyof typeof MARK_TUNING]]),
+    );
     expect(tuning(0)).toEqual(tuned);
 
     await user.click(document.body);
@@ -246,10 +253,13 @@ describe("Mark", () => {
     await waitFor(() => expect(renderMock).toHaveBeenCalledTimes(2));
     expect(tuning(1)).toEqual({ ...tuned, coreGain: MARK.coreGain + 1 });
 
+    // Off a look not rendered yet, so leaving asks the engine
+    await user.click(screen.getByRole("button", { name: /blur/i }));
+    await waitFor(() => expect(renderMock).toHaveBeenCalledTimes(3));
     await user.click(document.body);
     await user.keyboard("{Shift>}D{/Shift}");
-    await waitFor(() => expect(renderMock).toHaveBeenCalledTimes(3));
-    expect(tuning(2)).toEqual(tuned);
+    await waitFor(() => expect(renderMock).toHaveBeenCalledTimes(4));
+    expect(tuning(3)).toEqual(tuned);
   });
 
   it("shows no preview, says why, and asks the engine for nothing, when the browser can't decode the source", async () => {
@@ -323,14 +333,14 @@ describe("Mark", () => {
     expect(new Set(positions).size).toBe(5);
   });
 
-  it("says it is loading until a set of renders has landed, and keeps the last set up meanwhile", async () => {
+  it("says it is loading until a set of renders has landed, keeps the last set up meanwhile, and renders a look once", async () => {
     const user = userEvent.setup();
     stubVideo(10);
     // A URL of its own per blob, to tell the sets apart
     let urls = 0;
     URL.createObjectURL = vi.fn(() => `blob:url-${urls++}`);
     const answers: Array<() => void> = [];
-    stubPreview().mockImplementation(
+    const renderMock = stubPreview().mockImplementation(
       (request) => new Promise((resolve) => answers.push(() => resolve(rendered(request)))),
     );
     const answer = () => answers.splice(0).forEach((respond) => respond());
@@ -364,6 +374,21 @@ describe("Mark", () => {
     const secondSet = sources(preview);
     expect(secondSet).toHaveLength(SCRUB_FRAMES);
     expect(secondSet.filter((src) => firstSet.includes(src))).toEqual([]);
+
+    // A look rendered before shows at once
+    await user.click(screen.getByRole("button", { name: /glass/i }));
+    expect(preview).toHaveAttribute("aria-busy", "false");
+    expect(sources(preview)).toHaveLength(SCRUB_FRAMES);
+    expect(renderMock).toHaveBeenCalledTimes(2);
+
+    // Even one passed over while it rendered, and asked for again meanwhile
+    await user.click(screen.getByRole("button", { name: /blur/i }));
+    await waitFor(() => expect(answers).toHaveLength(1));
+    await user.click(screen.getByRole("button", { name: /plain/i }));
+    await user.click(screen.getByRole("button", { name: /blur/i }));
+    answer();
+    await waitFor(() => expect(preview).toHaveAttribute("aria-busy", "false"));
+    expect(renderMock).toHaveBeenCalledTimes(3);
   });
 
   it("hands the engine the video and the watermark and requests a blurred, rotating watermark", async () => {
@@ -391,6 +416,38 @@ describe("Mark", () => {
       quality: 100,
       tuning: null,
     });
+  });
+
+  it("takes a size as a percentage, showing the size picked as its own, and previews, exports and shows the number", async () => {
+    const user = userEvent.setup();
+    stubVideo();
+    stubEngine();
+
+    await renderApp("/mark");
+    await showCommandLine(user);
+    await pickSource(user, file("clip.mp4", "video/mp4"));
+    await pickLogo(user);
+    const field = screen.getByRole("textbox", { name: /custom size/i });
+    expect(field).toHaveValue("20%");
+    await user.click(screen.getByRole("button", { name: /small/i }));
+    expect(field).toHaveValue("10%");
+
+    // Focus selects the field's text, so typing replaces it
+    await user.click(field);
+    await user.keyboard("50");
+    expect(screen.getByRole("button", { name: /small/i })).toHaveAttribute("aria-pressed", "false");
+    await waitFor(() =>
+      expect(previewed(vi.mocked(runEngine).mock.calls.length - 1)).toMatchObject({ size: 50 }),
+    );
+    expect(
+      screen.getByText(
+        'npx @videotools/cli MARK "clip.mp4" --logo "logo.png" --position bottom-right --size 50 --style glass --quality 100',
+      ),
+    ).toBeInTheDocument();
+
+    await user.click(markButton());
+    const { options } = await engineRun();
+    expect(options).toMatchObject({ size: 50 });
   });
 
   it("names a verbose download after the watermark too, leaving out an unshuffled route", async () => {

@@ -11,6 +11,7 @@ import { clamp, clampInt, fileExt } from "../helpers.js";
 import { openSource, preservedFormat, type Source } from "../source.js";
 import {
   MARK,
+  MARK_SIZE_RANGE,
   MARK_TUNING,
   isMarkPosition,
   isMarkSize,
@@ -38,7 +39,7 @@ const lit = (style: MarkStyle, view: MarkView | undefined) =>
 
 type MarkLook = {
   style?: MarkStyle;
-  size?: MarkSize;
+  size?: MarkSize | number;
   position?: MarkPosition;
   view?: MarkView;
   route?: MarkPosition[];
@@ -46,9 +47,10 @@ type MarkLook = {
 };
 
 export function markLook(options: Record<string, unknown>): Required<Omit<MarkLook, "route">> {
+  const size = options.size ?? "medium";
   return {
     style: isMarkStyle(options.style) ? options.style : "glass",
-    size: isMarkSize(options.size) ? options.size : "medium",
+    size: isMarkSize(size) ? size : clamp(size, ...MARK_SIZE_RANGE, 1),
     position: isMarkPosition(options.position) ? options.position : "bottom-right",
     view: isMarkView(options.view) ? options.view : "render",
     tuning: Object.fromEntries(

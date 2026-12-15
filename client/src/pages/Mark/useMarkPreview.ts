@@ -22,6 +22,9 @@ const PREVIEW_MAX_WIDTH = 1280;
 
 export const SCRUB_FRAMES = 7;
 
+// Looks whose renders are kept, the oldest dropped first: each holds a set.
+const CACHED_LOOKS = 20;
+
 // 0, 1/n, 2/n… of the clip: the end itself rarely seeks to a drawable frame.
 export const scrubTimes = (duration: number): number[] => {
   const count = duration > 0 ? SCRUB_FRAMES : 1;
@@ -41,11 +44,15 @@ const grabFrame = ({ image, width, height }: Frame) =>
     canvas.toBlob(resolve, "image/jpeg", 0.9);
   });
 
+// Renders are only good for the code that made them, which a dev edit changes.
+let code = {};
+import.meta.hot?.on("vite:beforeUpdate", () => (code = {}));
+
 export function useMarkPreview(
   source: File | null,
   watermark: File | null,
   styleMode: MarkStyle,
-  size: MarkSize,
+  size: MarkSize | number,
   position: MarkPosition,
   route: MarkPosition[] | null,
   view: MarkView,
@@ -67,6 +74,17 @@ export function useMarkPreview(
     setDuration(0);
     setPreviewUrls([]);
     setScrubIndex(0);
+  }
+
+  // Renders by look, for these frames under this watermark and code.
+  const [cache, setCache] = useState(() => ({
+    frameBlobs,
+    watermark,
+    code,
+    renders: new Map<string, Blob[]>(),
+  }));
+  if (cache.frameBlobs !== frameBlobs || cache.watermark !== watermark || cache.code !== code) {
+    setCache({ frameBlobs, watermark, code, renders: new Map() });
   }
 
   const stays = route ? markStays(duration) : 1;
@@ -98,14 +116,24 @@ export function useMarkPreview(
   const rounds = useRef(Promise.resolve());
   useEffect(() => {
     if (!request) return;
+    const look = JSON.stringify(request, (_, value) => (value instanceof Blob ? undefined : value));
+    const show = (renders: Blob[]) => {
+      setPreviewUrls(renders.map((render) => URL.createObjectURL(render)));
+      setSettled({ request, error: null });
+    };
+    const cached = cache.renders.get(look);
+    if (cached) return show(cached);
     let stale = false;
     rounds.current = rounds.current.then(async () => {
       if (stale) return;
       try {
-        const renders = await runEngine({ preview: request });
+        // A round passed over still lands here, maybe while this one waited.
+        const renders = cache.renders.get(look) ?? (await runEngine({ preview: request }));
+        cache.renders.set(look, renders);
+        if (cache.renders.size > CACHED_LOOKS)
+          cache.renders.delete(cache.renders.keys().next().value!);
         if (stale) return;
-        setPreviewUrls(renders.map((render) => URL.createObjectURL(render)));
-        setSettled({ request, error: null });
+        show(renders);
       } catch (err: unknown) {
         if (stale) return;
         console.error(err);
@@ -115,7 +143,7 @@ export function useMarkPreview(
     return () => {
       stale = true;
     };
-  }, [request]);
+  }, [request, cache.renders]);
 
   // Its own frame source, so its seeking never shows in the bare frame.
   useEffect(() => {

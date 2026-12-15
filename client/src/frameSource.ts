@@ -25,6 +25,10 @@ export interface FrameSource {
   close(): void;
 }
 
+// Held until ready: Chrome can collect a detached video once it idles (loaded,
+// paused), and the frame callback the wait needs goes with it.
+const opening = new Set<HTMLVideoElement>();
+
 // Detached <video>; the browser clamps out-of-range seeks to the clip length.
 const openVideo = async (file: File): Promise<FrameSource> => {
   const url = URL.createObjectURL(file);
@@ -37,6 +41,7 @@ const openVideo = async (file: File): Promise<FrameSource> => {
     video.load();
     URL.revokeObjectURL(url);
   };
+  opening.add(video);
   try {
     // Ready at the first frame shown: Safari can fire loadeddata before it has
     // one to draw (a blank first frame). Without video there is none to wait for.
@@ -60,6 +65,8 @@ const openVideo = async (file: File): Promise<FrameSource> => {
   } catch (err) {
     close();
     throw err;
+  } finally {
+    opening.delete(video);
   }
   return {
     duration: async () => (Number.isFinite(video.duration) ? video.duration : 0),
