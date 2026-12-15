@@ -389,9 +389,9 @@ describe("watermarkGraph", () => {
         const graph = watermarkGraph(video, logo, { style: "deboss", size, position });
         // Read at 2×, as the mask is padded and blurred
         const [, w, h, inset] = /pad=(\d+):(\d+):(\d+):\3:/.exec(graph)!.map((n) => Number(n) / 2);
-        const sigmas = [...graph.matchAll(/gblur=sigma=([\d.]+)/g)].map(([, s]) => Number(s) / 2);
-        // 3σ clear on every side of the logo, no further out than the gap
-        expect(inset).toBeGreaterThanOrEqual(3 * Math.max(...sigmas));
+        const slope = Number(/\[m3\]gblur=sigma=([\d.]+)/.exec(graph)![1]) / 2;
+        // 3σ of the slope clear on every side of the logo, no further out than the gap
+        expect(inset).toBeGreaterThanOrEqual(3 * slope);
         expect(inset).toBeLessThanOrEqual(l.gap);
         expect([w - l.LW, h - l.LH]).toEqual([2 * inset, 2 * inset]);
         // cut from the frame and laid back where it was, corner even
