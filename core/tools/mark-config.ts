@@ -201,7 +201,7 @@ export const MARK = {
   // Metal highlight sharpness at roughness 0, easing to 1 by roughness 0.5.
   metalGloss: 100, // 300
   // Metal grain at roughness 0.5 and up, from none at 0 to 100.
-  metalGrain: 40, // 30
+  metalGrain: 30, // 30
 
   // Rotation seconds at each position, fades included, at least: the clip
   // divides into equal stays.

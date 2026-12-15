@@ -492,7 +492,8 @@ export function watermarkGraph(
       `[mk4]gblur=sigma=${occlusion.toFixed(2)}:steps=2,crop=${BW2}:${BH2}:${ox}:${oy},lut=c0='${FULL}-val'[around]`,
       `[around][k3]blend=all_mode=multiply[occluded]`,
       `[nx3][ny3]blend=all_expr='${shade}'[lit]`,
-      `[lit][occluded]blend=all_expr='clip(A-B*${((M.metalOcclusion * MID) / FULL).toPrecision(6)},0,${FULL})',format=gray,noise=alls=${Math.round(M.metalGrain * half)}:allf=u,format=gbrp[shade]`,
+      // noise takes no gray and seeds each plane apart: back to gray keeps one grain.
+      `[lit][occluded]blend=all_expr='clip(A-B*${((M.metalOcclusion * MID) / FULL).toPrecision(6)},0,${FULL})',format=gray,noise=alls=${Math.round(M.metalGrain * half)}:allf=u,format=gray,format=gbrp[shade]`,
       // The second input decides: multiplied under half, screened over it.
       `[tinted][shade]blend=all_mode=hardlight,format=gbrap[metal]`,
       `[mk3]${box2}[shape]`,
