@@ -69,6 +69,16 @@ export function useMarkPreview(
     setScrubIndex(0);
   }
 
+  // Renders by look, for these frames under this watermark.
+  const [cache, setCache] = useState(() => ({
+    frameBlobs,
+    watermark,
+    renders: new Map<string, Blob[]>(),
+  }));
+  if (cache.frameBlobs !== frameBlobs || cache.watermark !== watermark) {
+    setCache({ frameBlobs, watermark, renders: new Map() });
+  }
+
   const stays = route ? markStays(duration) : 1;
 
   // New whenever an input changes: loading until a round for it settles.
@@ -98,14 +108,22 @@ export function useMarkPreview(
   const rounds = useRef(Promise.resolve());
   useEffect(() => {
     if (!request) return;
+    const look = JSON.stringify(request, (_, value) => (value instanceof Blob ? undefined : value));
+    const show = (renders: Blob[]) => {
+      setPreviewUrls(renders.map((render) => URL.createObjectURL(render)));
+      setSettled({ request, error: null });
+    };
+    const cached = cache.renders.get(look);
+    if (cached) return show(cached);
     let stale = false;
     rounds.current = rounds.current.then(async () => {
       if (stale) return;
       try {
-        const renders = await runEngine({ preview: request });
+        // A round passed over still lands here, maybe while this one waited.
+        const renders = cache.renders.get(look) ?? (await runEngine({ preview: request }));
+        cache.renders.set(look, renders);
         if (stale) return;
-        setPreviewUrls(renders.map((render) => URL.createObjectURL(render)));
-        setSettled({ request, error: null });
+        show(renders);
       } catch (err: unknown) {
         if (stale) return;
         console.error(err);
@@ -115,7 +133,7 @@ export function useMarkPreview(
     return () => {
       stale = true;
     };
-  }, [request]);
+  }, [request, cache.renders]);
 
   // Its own frame source, so its seeking never shows in the bare frame.
   useEffect(() => {
