@@ -3,7 +3,7 @@ import path from "node:path";
 import { RANGES, type FormatId } from "../formats.js";
 import { InputError } from "../errors.js";
 import { clamp, clampInt, pick, removeDir, sizeLabel } from "../helpers.js";
-import { DEFAULT_FPS, isRgb, shownDuration, type FFmpeg } from "../ffmpeg.js";
+import { DEFAULT_FPS, isRgb, shownDuration, type FFmpeg, type VideoPacket } from "../ffmpeg.js";
 import { encodePreserved } from "../encode/index.js";
 import { frameRate, sourceRender, videoPad, type Render } from "../encode/render.js";
 import { FASTSTART, PRORES_MB, proresFormat } from "../encode/video.js";
@@ -258,6 +258,49 @@ async function reorderCopy(
   }
 }
 
+// An all-intra stream (ProRes, DNxHR, MJPEG) reverses losslessly and without
+// buffering: each frame is a cut of its own, listed forward then back. False
+// means encode instead.
+async function reverseCopy(
+  ff: FFmpeg,
+  source: Source,
+  packets: VideoPacket[],
+  { format, outputFile }: Copy,
+): Promise<boolean> {
+  if (!STREAM_COPY.includes(format) || packets.some((p) => !p.key || p.discard)) return false;
+  console.log("Every frame a keyframe: reversing the stream without decoding");
+  const cuts = [...packets, ...[...packets].reverse()];
+  const list = path.join(path.dirname(source.path), "reverse.txt");
+  const file = path.basename(source.path);
+  await fs.writeFile(
+    list,
+    cuts
+      .map(({ time, duration }) => `file '${file}'\ninpoint ${time}\noutpoint ${time + duration}\n`)
+      .join(""),
+  );
+  try {
+    await ff.runFFmpeg([
+      "-y",
+      "-f",
+      "concat",
+      "-i",
+      list,
+      "-map",
+      `0:v:${source.profile.videoIndex}`,
+      "-c",
+      "copy",
+      ...(format === "mp4" ? FASTSTART : []),
+      outputFile,
+    ]);
+  } catch {
+    console.log("Stream copy failed, encoding instead...");
+    return false;
+  }
+  // A cut can lose its frame to another stream's packet past its outpoint, or
+  // gain a neighbour's on a timescale finer than ffmpeg's microseconds.
+  return (await ff.videoPackets(outputFile))?.length === cuts.length;
+}
+
 export const loop: Tool = async (job) => {
   const { ff, workDir, inputs, options } = job;
   const technique = pick(options.technique, VALID_TECHNIQUES, "reverse");
@@ -282,6 +325,9 @@ export const loop: Tool = async (job) => {
   }
 
   const packets = await ff.videoPackets(source.path);
+  if (technique === "reverse" && packets && (await reverseCopy(ff, source, packets, copy))) {
+    return result(outputFile);
+  }
   const duration = packets ? shownDuration(packets) : source.profile.duration;
   const render =
     technique === "crossfade"
