@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FFmpeg } from "../ffmpeg.js";
 import type { Render } from "../encode/render.js";
-import { x264Threads } from "../encode/video.js";
+import { encodeMov, x264Threads } from "../encode/video.js";
 
 const engine = { heap: 3.4 * 2 ** 30 } as FFmpeg;
 const frames = (width: number, height: number, held?: number) =>
@@ -27,5 +27,24 @@ describe("x264Threads", () => {
 
   it("refuses frames no thread count fits", () => {
     expect(() => x264Threads(engine, frames(7680, 4320))).toThrow(/too large/);
+  });
+});
+
+describe("encodeMov", () => {
+  it("keeps a ProRes source ProRes, with its alpha", async () => {
+    const runFFmpeg = vi.fn();
+    const render = {
+      inputArgs: ["-i", "input.mov"],
+      keepAudio: false,
+      source: { profile: { codec: "prores", pixFmt: "yuva444p12le" } },
+    } as Render;
+    await encodeMov({ runFFmpeg } as unknown as FFmpeg, render, {
+      outputFile: "output.mov",
+      quality: 90,
+      cap: null,
+    });
+    expect(runFFmpeg.mock.calls[0][0]).toEqual(
+      expect.arrayContaining(["prores_ks", "4444", "yuva444p10le"]),
+    );
   });
 });

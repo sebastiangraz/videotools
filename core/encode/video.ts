@@ -3,7 +3,7 @@ import type { FFmpeg } from "../ffmpeg.js";
 import { sizeLabel } from "../helpers.js";
 import type { Encoder } from "./index.js";
 import type { RateCap } from "./rate.js";
-import { audioArgs, graphArgs, type Render } from "./render.js";
+import { audioArgs, graphArgs, hasAlpha, type Render } from "./render.js";
 
 // yuv420p needs even dimensions and odd-sized sources exist.
 const EVEN_SCALE = "scale=trunc(iw/2)*2:trunc(ih/2)*2";
@@ -65,8 +65,28 @@ const encodeH264 =
     ]);
   };
 
+// ProRes stays ProRes: an editing codec, sized by its profile rather than
+// quality or rate. 4444 holds any source profile and its alpha.
+const encodeProRes: Encoder = async (ff, render, { outputFile }) => {
+  const alpha = hasAlpha(render.source?.profile.pixFmt ?? "");
+  await ff.runFFmpeg([
+    ...graphArgs(render, [], "yuv420p"),
+    "-c:v",
+    "prores_ks",
+    "-profile:v",
+    "4444",
+    "-pix_fmt",
+    alpha ? "yuva444p10le" : "yuv444p10le",
+    ...audioArgs(render, ["aac", "pcm_s16le", "pcm_s24le"], ["-c:a", "aac", "-b:a", "192k"]),
+    outputFile,
+  ]);
+};
+
+const encodeMovH264 = encodeH264(false);
+
 export const encodeMp4 = encodeH264(true);
-export const encodeMov = encodeH264(false);
+export const encodeMov: Encoder = (ff, render, target) =>
+  (render.source?.profile.codec === "prores" ? encodeProRes : encodeMovH264)(ff, render, target);
 
 export const encodeWebm: Encoder = async (ff, render, { outputFile, quality, cap }) => {
   await ff.runFFmpeg([
