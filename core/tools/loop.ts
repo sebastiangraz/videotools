@@ -6,7 +6,7 @@ import { clamp, clampInt, pick, removeDir, sizeLabel } from "../helpers.js";
 import { DEFAULT_FPS, isRgb, shownDuration, type FFmpeg } from "../ffmpeg.js";
 import { encodePreserved } from "../encode/index.js";
 import { frameRate, sourceRender, videoPad, type Render } from "../encode/render.js";
-import { FASTSTART } from "../encode/video.js";
+import { FASTSTART, PRORES_MB, proresFormat } from "../encode/video.js";
 import { openSource, preservedFormat, type Source } from "../source.js";
 import type { Tool } from "./types.js";
 
@@ -20,8 +20,16 @@ const STREAM_COPY: FormatId[] = ["mp4", "mov", "webm"];
 const KEYFRAME_SNAP_SECONDS = 0.5;
 
 // reverse buffers every decoded frame, in the engine's heap next to the
-// encoder. Mutable so the smoke quality suite can lift it natively.
-export const LOOP_LIMITS = { maxReverseBytes: 1.2e9 };
+// encoder. Mutable so the smoke quality suite can lift it natively. ProRes's
+// encoder holds far less than x264, so its frames may have the engine's heap
+// (client/src/engine/exec.ts) less what it and its decoder hold at
+// REVERSE_THREADS.
+export const LOOP_LIMITS = { maxReverseBytes: 1.2e9, proresHeap: 0.85 * 4 * 2 ** 30 };
+
+// Fewer, and the longest reverse would crawl.
+const REVERSE_THREADS = 4;
+
+const BYTES_PER_PIXEL = { yuv420p: 1.5, bgra: 4, yuv444p10le: 6, yuva444p10le: 8 };
 
 // A decoder's frame threads hold about two frames each (measured at 4K).
 const DECODER_FRAMES = 32;
@@ -29,11 +37,18 @@ const DECODER_FRAMES = 32;
 // The output stage does the reversing (encode/render.ts), cheapest per format.
 function reverseLoop(source: Source, duration: number): Render {
   const { fps, width, height, pixFmt } = source.profile;
-  // GIF frames are files gifski reads twice; others buffer yuv420p (1.5 B/px)
-  // or, for WebP, bgra (4 B/px).
-  const bytesPerPixel = source.format === "webp" ? 4 : 1.5;
-  const bytes = duration * (fps ?? DEFAULT_FPS) * width * height * bytesPerPixel;
-  if (source.format !== "gif" && bytes > LOOP_LIMITS.maxReverseBytes) {
+  // GIF frames are files gifski reads twice; others buffer yuv420p, WebP
+  // bgra and ProRes the format it is encoded in.
+  const prores = proresFormat(source);
+  const frame =
+    width * height * BYTES_PER_PIXEL[prores ?? (source.format === "webp" ? "bgra" : "yuv420p")];
+  const bytes = duration * (fps ?? DEFAULT_FPS) * frame;
+  const encoder = prores && PRORES_MB[prores];
+  const limit = encoder
+    ? LOOP_LIMITS.proresHeap -
+      (encoder.base + REVERSE_THREADS * encoder.thread) * 2 ** 20 * ((width * height) / 1e6)
+    : LOOP_LIMITS.maxReverseBytes;
+  if (source.format !== "gif" && bytes > limit) {
     throw new InputError(
       `Video too long to reverse at this size: ${Math.round(duration)}s of ` +
         `${sizeLabel(width, height)} (${pixFmt}) doesn't fit in memory. Use a ` +

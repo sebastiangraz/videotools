@@ -7,6 +7,7 @@ import type { FFmpeg, MediaInfo, SourceProfile } from "../ffmpeg.js";
 import { encodePreserved } from "../encode/index.js";
 import { encodeStill } from "../encode/still.js";
 import { sourceRender, videoPad, type Render } from "../encode/render.js";
+import { proresFormat } from "../encode/video.js";
 import { clamp, clampInt, fileExt } from "../helpers.js";
 import { openSource, preservedFormat, type Source } from "../source.js";
 import {
@@ -97,9 +98,11 @@ async function addWatermark(
     {
       ...look,
       style,
-      // GIF/WebP/stills stay RGBA: yuv420p would lose alpha, odd sizes and chroma.
+      // GIF/WebP/stills stay RGBA and ProRes 4:4:4: yuv420p would lose alpha,
+      // odd sizes and chroma.
       base:
-        source.format === "gif" || source.format === "webp" || source.still ? "rgba" : "yuv420p",
+        proresFormat(source) ??
+        (source.format === "gif" || source.format === "webp" || source.still ? "rgba" : "yuv420p"),
       pad: videoPad(source),
     },
   );

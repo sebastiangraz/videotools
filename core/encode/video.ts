@@ -1,6 +1,7 @@
 import { InputError } from "../errors.js";
 import type { FFmpeg } from "../ffmpeg.js";
 import { sizeLabel } from "../helpers.js";
+import type { Source } from "../source.js";
 import type { Encoder } from "./index.js";
 import type { RateCap } from "./rate.js";
 import { audioArgs, graphArgs, hasAlpha, type Render } from "./render.js";
@@ -24,24 +25,38 @@ function x264Cap(cap: RateCap | null): string[] {
   return cap ? ["-maxrate", `${cap.maxrate}k`, "-bufsize", `${cap.bufsize}k`] : [];
 }
 
-// x264 holds its lookahead and, per thread, a frame with its reconstruction:
-// megabytes per megapixel, measured at 4K beside a 10-bit decoder. Its own
-// choice of 1.5 threads a core outgrows a fixed heap at 4K, and an encoder
-// that can't allocate hangs rather than fails.
-const X264_MB = { base: 245, thread: 15 };
+// What an encoder holds beside its source's decoder, in megabytes per
+// megapixel (measured at 4K): once, and per thread. Its own choice of
+// `perCore` threads a core outgrows a fixed heap at 4K, and an encoder that
+// can't allocate hangs or fails.
+type Footprint = { base: number; thread: number; perCore: number };
 
-export function x264Threads(ff: FFmpeg, { width, height, held = 0 }: Render): string[] {
+// x264: its lookahead, and per thread a frame with its reconstruction
+// (beside a 10-bit decoder).
+export const X264_MB = { base: 245, thread: 15, perCore: 1.5 };
+
+// prores_ks: per thread about a frame, three with alpha (beside its decoder).
+export const PRORES_MB = {
+  yuv444p10le: { base: 165, thread: 8, perCore: 1 },
+  yuva444p10le: { base: 210, thread: 27, perCore: 1 },
+};
+
+export function encoderThreads(
+  ff: FFmpeg,
+  { width, height, held = 0 }: Render,
+  { base, thread, perCore }: Footprint,
+): string[] {
   if (!ff.heap) return [];
   const megapixels = (width * height) / 1e6;
   const room = (ff.heap - held) / 2 ** 20 / megapixels;
-  const fit = Math.floor((room - X264_MB.base) / X264_MB.thread);
+  const fit = Math.floor((room - base) / thread);
   if (fit < 1) {
     throw new InputError(
       `Video too large to encode: ${sizeLabel(width, height)} frames don't fit in memory.`,
       "too-large",
     );
   }
-  return ["-threads", String(Math.min(fit, Math.floor(navigator.hardwareConcurrency * 1.5)))];
+  return ["-threads", String(Math.min(fit, Math.floor(navigator.hardwareConcurrency * perCore)))];
 }
 
 const encodeH264 =
@@ -56,7 +71,7 @@ const encodeH264 =
       "-crf",
       x264Crf(quality),
       ...x264Cap(cap),
-      ...x264Threads(ff, render),
+      ...encoderThreads(ff, render, X264_MB),
       "-pix_fmt",
       "yuv420p",
       ...audioArgs(render, ["aac"], ["-c:a", "aac", "-b:a", "192k"]),
@@ -65,28 +80,43 @@ const encodeH264 =
     ]);
   };
 
-// ProRes stays ProRes: an editing codec, sized by its profile rather than
-// quality or rate. 4444 holds any source profile and its alpha.
-const encodeProRes: Encoder = async (ff, render, { outputFile }) => {
-  const alpha = hasAlpha(render.source?.profile.pixFmt ?? "");
+// ProRes stays ProRes, as 4444 at 10 bits: it holds any source profile and
+// its alpha. Mark and reverse loops work in this format too, to keep both.
+export function proresFormat(source: Source | null): keyof typeof PRORES_MB | null {
+  if (source?.profile.codec !== "prores") return null;
+  return hasAlpha(source.profile.pixFmt) ? "yuva444p10le" : "yuv444p10le";
+}
+
+// An editing codec, sized by its profile rather than quality or rate.
+async function encodeProRes(
+  ff: FFmpeg,
+  render: Render,
+  outputFile: string,
+  pixFmt: keyof typeof PRORES_MB,
+) {
   await ff.runFFmpeg([
-    ...graphArgs(render, [], "yuv420p"),
+    ...graphArgs(render, [], pixFmt),
     "-c:v",
     "prores_ks",
     "-profile:v",
     "4444",
     "-pix_fmt",
-    alpha ? "yuva444p10le" : "yuv444p10le",
+    pixFmt,
+    ...encoderThreads(ff, render, PRORES_MB[pixFmt]),
     ...audioArgs(render, ["aac", "pcm_s16le", "pcm_s24le"], ["-c:a", "aac", "-b:a", "192k"]),
     outputFile,
   ]);
-};
+}
 
 const encodeMovH264 = encodeH264(false);
 
 export const encodeMp4 = encodeH264(true);
-export const encodeMov: Encoder = (ff, render, target) =>
-  (render.source?.profile.codec === "prores" ? encodeProRes : encodeMovH264)(ff, render, target);
+export const encodeMov: Encoder = (ff, render, target) => {
+  const pixFmt = proresFormat(render.source);
+  return pixFmt
+    ? encodeProRes(ff, render, target.outputFile, pixFmt)
+    : encodeMovH264(ff, render, target);
+};
 
 export const encodeWebm: Encoder = async (ff, render, { outputFile, quality, cap }) => {
   await ff.runFFmpeg([

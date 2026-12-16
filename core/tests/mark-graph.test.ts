@@ -312,6 +312,16 @@ describe("watermarkGraph", () => {
     }
   });
 
+  it("keeps a 4:4:4 base in 4:4:4 at 10 bits, and whole", () => {
+    const odd = info(321, 241, "prores");
+    for (const style of MARK_STYLES) {
+      const graph = watermarkGraph(odd, logo, { style, base: "yuva444p10le" });
+      expect(graph).not.toMatch(/420|crop=320:240/);
+      expect(graph).toMatch(/^\[0:v\]format=yuva444p10le[,[]/);
+      expect(graph).toMatch(/:format=yuv444p10,format=yuva444p10le\[out\]$/);
+    }
+  });
+
   it("composites video in yuv420p, cropped to even dimensions", () => {
     const odd = info(321, 241, "h264");
     for (const style of MARK_STYLES) {
