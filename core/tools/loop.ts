@@ -5,7 +5,7 @@ import { InputError } from "../errors.js";
 import { clamp, clampInt, pick, removeDir, sizeLabel } from "../helpers.js";
 import { DEFAULT_FPS, isRgb, shownDuration, type FFmpeg, type VideoPacket } from "../ffmpeg.js";
 import { encodePreserved } from "../encode/index.js";
-import { frameRate, sourceRender, videoPad, type Render } from "../encode/render.js";
+import { frameRate, hasAlpha, sourceRender, videoPad, type Render } from "../encode/render.js";
 import { FASTSTART, PRORES_MB, proresFormat } from "../encode/video.js";
 import { openSource, preservedFormat, type Source } from "../source.js";
 import type { Tool } from "./types.js";
@@ -135,14 +135,23 @@ function crossfadeLoop(
   );
 
   const { width, height } = source.profile;
+  const prores = proresFormat(source);
+  // xfade sees frames as decoded, RGB as gbrap: planes by chroma, two bytes a
+  // sample past 8 bits.
+  const chroma = /44/.test(pixFmt) ? 3 : /22/.test(pixFmt) ? 2 : 1.5;
+  const bytes = rgb ? 4 : (chroma + (hasAlpha(pixFmt) ? 1 : 0)) * (/p1\d/.test(pixFmt) ? 2 : 1);
   return sourceRender(source, {
     inputArgs: ["-i", source.path, "-i", source.path],
     filter: graph.join(";"),
     keepAudio: false,
     duration: (frames - fade) / fps,
     fps,
-    // The second decoder, and the fade-in xfade queues until the fade-out arrives.
-    held: (fade + DECODER_FRAMES) * width * height * (/p1\d/.test(pixFmt) ? 3 : 1.5),
+    // The second decoder, run only as xfade pulls the fade-in. A ProRes one
+    // holds what the first does (in its encoder's base) however long the
+    // fade; H.264's grows with it, by about the fade (measured at 4K).
+    held: prores
+      ? PRORES_MB[prores].base * 2 ** 20 * ((width * height) / 1e6)
+      : (fade + DECODER_FRAMES) * width * height * bytes,
   });
 }
 
