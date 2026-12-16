@@ -43,6 +43,13 @@ describe("rateCap", () => {
     expect(rateCap(steady(2700, 6), 100, 6, 1, 1920 * 1080 * 30)?.maxrate).toBe(8100);
   });
 
+  it("stays within what libavcodec takes, however busy the source", () => {
+    expect(rateCap(steady(1_000_000, 60), 100, 60)).toEqual({
+      maxrate: 2147483,
+      bufsize: 2147483,
+    });
+  });
+
   it("gives a source in a leaner codec more to spend", () => {
     expect(rateCap(steady(1000, 6), 50, 6, codecFactor("hevc", "h264"))?.maxrate).toBe(2250);
   });
