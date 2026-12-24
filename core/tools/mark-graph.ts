@@ -133,7 +133,8 @@ const saturate = (s: number) => {
 
 // Inputs [0] video, [1] logo; output [out]. Sizes are computed from the probe,
 // not filter expressions, so the glass crops only the patch under the logo.
-// `base` rgba keeps a GIF's transparency and odd sizes (yuv420p would lose both).
+// `base` rgba keeps a GIF's transparency and odd sizes (yuv420p would lose
+// both), and 4:4:4 a ProRes's (encode/video.ts), with its chroma and depth.
 // `light` aims the glass's light at the picture's (mark-light.ts) rather than
 // MARK.lightAngle; its write() must follow before ffmpeg runs the graph.
 // `tuning` overrides MARK values from debug mode; a debug view still has its say.
@@ -154,7 +155,7 @@ export function watermarkGraph(
   }: {
     style: MarkStyle;
     bounds?: Bounds;
-    base?: "yuv420p" | "rgba";
+    base?: "yuv420p" | "rgba" | "yuv444p10le" | "yuva444p10le";
     pad?: string;
     size?: MarkSize | number;
     position?: MarkPosition;
@@ -205,9 +206,12 @@ export function watermarkGraph(
   // some phone footage) otherwise convert differently from the glass patch
   // and leave a faint box. RGBA overlays need format=auto (default is yuv420).
   const rgb = base === "rgba";
-  const open = rgb ? "format=rgba" : `format=yuv420p,crop=${VW}:${VH}:0:0`;
+  const full = base.includes("444");
+  const open = rgb || full ? `format=${base}` : `format=yuv420p,crop=${VW}:${VH}:0:0`;
   const onto = ([x, y]: (number | string)[]) =>
-    rgb ? `overlay=x=${x}:y=${y}:format=auto,format=rgba` : `overlay=x=${x}:y=${y},format=yuv420p`;
+    rgb
+      ? `overlay=x=${x}:y=${y}:format=auto,format=rgba`
+      : `overlay=x=${x}:y=${y}${full ? ":format=yuv444p10" : ""},format=${base}`;
   if (style === "plain" && view === "render") {
     return [
       `${pad}${open}[base]`,
@@ -234,7 +238,9 @@ export function watermarkGraph(
   // tag too, or overlay converts the whole frame (a JPEG grab is always bt601).
   const matrix = video.matrix ?? (VH >= HD_HEIGHT ? "bt709" : "bt601");
   const toRgb = rgb ? "" : `scale=in_color_matrix=${matrix}:in_range=tv,`;
-  const fromRgb = rgb ? "" : `,scale=out_color_matrix=${matrix}:out_range=tv,format=yuva420p`;
+  const fromRgb = rgb
+    ? ""
+    : `,scale=out_color_matrix=${matrix}:out_range=tv,format=${full ? "yuva444p10le" : "yuva420p"}`;
 
   // Frost only. A faint inverted backdrop (difference with white) keeps the
   // mark legible on white and black alike, whatever colour the logo is.
@@ -641,9 +647,11 @@ export function watermarkGraph(
   const rimPaint = [saturate(M.rimSaturation), `lutrgb=${whiten(M.rimWhite, M.rimGain)}`].join(",");
 
   const keep = (1 - RIM_VIEW_DIM).toFixed(3);
+  // Towards black and neutral chroma, at the base's depth.
+  const neutral = `(minval+maxval)/2+(val-(minval+maxval)/2)*${keep}`;
   const dim = rgb
     ? `lutrgb=r=val*${keep}:g=val*${keep}:b=val*${keep}`
-    : `lutyuv=y='16+(val-16)*${keep}':u='128+(val-128)*${keep}':v='128+(val-128)*${keep}'`;
+    : `lutyuv=y='minval+(val-minval)*${keep}':u='${neutral}':v='${neutral}'`;
 
   return [
     // The rim paints off the frame as it is; only what shows around it dims.

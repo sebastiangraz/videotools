@@ -3,10 +3,10 @@ import path from "node:path";
 import { RANGES, type FormatId } from "../formats.js";
 import { InputError } from "../errors.js";
 import { clamp, clampInt, pick, removeDir, sizeLabel } from "../helpers.js";
-import { DEFAULT_FPS, isRgb, shownDuration, type FFmpeg } from "../ffmpeg.js";
+import { DEFAULT_FPS, isRgb, shownDuration, type FFmpeg, type VideoPacket } from "../ffmpeg.js";
 import { encodePreserved } from "../encode/index.js";
-import { frameRate, sourceRender, videoPad, type Render } from "../encode/render.js";
-import { FASTSTART } from "../encode/video.js";
+import { frameRate, hasAlpha, sourceRender, videoPad, type Render } from "../encode/render.js";
+import { FASTSTART, PRORES_MB, proresFormat } from "../encode/video.js";
 import { openSource, preservedFormat, type Source } from "../source.js";
 import type { Tool } from "./types.js";
 
@@ -20,8 +20,16 @@ const STREAM_COPY: FormatId[] = ["mp4", "mov", "webm"];
 const KEYFRAME_SNAP_SECONDS = 0.5;
 
 // reverse buffers every decoded frame, in the engine's heap next to the
-// encoder. Mutable so the smoke quality suite can lift it natively.
-export const LOOP_LIMITS = { maxReverseBytes: 1.2e9 };
+// encoder. Mutable so the smoke quality suite can lift it natively. ProRes's
+// encoder holds far less than x264, so its frames may have the engine's heap
+// (client/src/engine/exec.ts) less what it and its decoder hold at
+// REVERSE_THREADS.
+export const LOOP_LIMITS = { maxReverseBytes: 1.2e9, proresHeap: 0.85 * 4 * 2 ** 30 };
+
+// Fewer, and the longest reverse would crawl.
+const REVERSE_THREADS = 4;
+
+const BYTES_PER_PIXEL = { yuv420p: 1.5, bgra: 4, yuv444p10le: 6, yuva444p10le: 8 };
 
 // A decoder's frame threads hold about two frames each (measured at 4K).
 const DECODER_FRAMES = 32;
@@ -29,11 +37,18 @@ const DECODER_FRAMES = 32;
 // The output stage does the reversing (encode/render.ts), cheapest per format.
 function reverseLoop(source: Source, duration: number): Render {
   const { fps, width, height, pixFmt } = source.profile;
-  // GIF frames are files gifski reads twice; others buffer yuv420p (1.5 B/px)
-  // or, for WebP, bgra (4 B/px).
-  const bytesPerPixel = source.format === "webp" ? 4 : 1.5;
-  const bytes = duration * (fps ?? DEFAULT_FPS) * width * height * bytesPerPixel;
-  if (source.format !== "gif" && bytes > LOOP_LIMITS.maxReverseBytes) {
+  // GIF frames are files gifski reads twice; others buffer yuv420p, WebP
+  // bgra and ProRes the format it is encoded in.
+  const prores = proresFormat(source);
+  const frame =
+    width * height * BYTES_PER_PIXEL[prores ?? (source.format === "webp" ? "bgra" : "yuv420p")];
+  const bytes = duration * (fps ?? DEFAULT_FPS) * frame;
+  const encoder = prores && PRORES_MB[prores];
+  const limit = encoder
+    ? LOOP_LIMITS.proresHeap -
+      (encoder.base + REVERSE_THREADS * encoder.thread) * 2 ** 20 * ((width * height) / 1e6)
+    : LOOP_LIMITS.maxReverseBytes;
+  if (source.format !== "gif" && bytes > limit) {
     throw new InputError(
       `Video too long to reverse at this size: ${Math.round(duration)}s of ` +
         `${sizeLabel(width, height)} (${pixFmt}) doesn't fit in memory. Use a ` +
@@ -120,14 +135,23 @@ function crossfadeLoop(
   );
 
   const { width, height } = source.profile;
+  const prores = proresFormat(source);
+  // xfade sees frames as decoded, RGB as gbrap: planes by chroma, two bytes a
+  // sample past 8 bits.
+  const chroma = /44/.test(pixFmt) ? 3 : /22/.test(pixFmt) ? 2 : 1.5;
+  const bytes = rgb ? 4 : (chroma + (hasAlpha(pixFmt) ? 1 : 0)) * (/p1\d/.test(pixFmt) ? 2 : 1);
   return sourceRender(source, {
     inputArgs: ["-i", source.path, "-i", source.path],
     filter: graph.join(";"),
     keepAudio: false,
     duration: (frames - fade) / fps,
     fps,
-    // The second decoder, and the fade-in xfade queues until the fade-out arrives.
-    held: (fade + DECODER_FRAMES) * width * height * (/p1\d/.test(pixFmt) ? 3 : 1.5),
+    // The second decoder, run only as xfade pulls the fade-in. A ProRes one
+    // holds what the first does (in its encoder's base) however long the
+    // fade; H.264's grows with it, by about the fade (measured at 4K).
+    held: prores
+      ? PRORES_MB[prores].base * 2 ** 20 * ((width * height) / 1e6)
+      : (fade + DECODER_FRAMES) * width * height * bytes,
   });
 }
 
@@ -243,6 +267,49 @@ async function reorderCopy(
   }
 }
 
+// An all-intra stream (ProRes, DNxHR, MJPEG) reverses losslessly and without
+// buffering: each frame is a cut of its own, listed forward then back. False
+// means encode instead.
+async function reverseCopy(
+  ff: FFmpeg,
+  source: Source,
+  packets: VideoPacket[],
+  { format, outputFile }: Copy,
+): Promise<boolean> {
+  if (!STREAM_COPY.includes(format) || packets.some((p) => !p.key || p.discard)) return false;
+  console.log("Every frame a keyframe: reversing the stream without decoding");
+  const cuts = [...packets, ...[...packets].reverse()];
+  const list = path.join(path.dirname(source.path), "reverse.txt");
+  const file = path.basename(source.path);
+  await fs.writeFile(
+    list,
+    cuts
+      .map(({ time, duration }) => `file '${file}'\ninpoint ${time}\noutpoint ${time + duration}\n`)
+      .join(""),
+  );
+  try {
+    await ff.runFFmpeg([
+      "-y",
+      "-f",
+      "concat",
+      "-i",
+      list,
+      "-map",
+      `0:v:${source.profile.videoIndex}`,
+      "-c",
+      "copy",
+      ...(format === "mp4" ? FASTSTART : []),
+      outputFile,
+    ]);
+  } catch {
+    console.log("Stream copy failed, encoding instead...");
+    return false;
+  }
+  // A cut can lose its frame to another stream's packet past its outpoint, or
+  // gain a neighbour's on a timescale finer than ffmpeg's microseconds.
+  return (await ff.videoPackets(outputFile))?.length === cuts.length;
+}
+
 export const loop: Tool = async (job) => {
   const { ff, workDir, inputs, options } = job;
   const technique = pick(options.technique, VALID_TECHNIQUES, "reverse");
@@ -267,6 +334,9 @@ export const loop: Tool = async (job) => {
   }
 
   const packets = await ff.videoPackets(source.path);
+  if (technique === "reverse" && packets && (await reverseCopy(ff, source, packets, copy))) {
+    return result(outputFile);
+  }
   const duration = packets ? shownDuration(packets) : source.profile.duration;
   const render =
     technique === "crossfade"

@@ -73,7 +73,11 @@ async function run(job: EngineJob): Promise<File[]> {
     options,
   });
   const { name, mime } = resultFile(files[0].name, suffix, ext);
-  return [new File([await fs.readFile(outputPath)], name, { type: mime })];
+  // Chrome takes no Blob part near 2 GiB, which a copied loop can pass.
+  const data = await fs.readFile(outputPath);
+  const parts = [];
+  for (let at = 0; at < data.length; at += 2 ** 30) parts.push(data.subarray(at, at + 2 ** 30));
+  return [new File(parts, name, { type: mime })];
 }
 
 // "stop": the page is ending the job (index.ts).

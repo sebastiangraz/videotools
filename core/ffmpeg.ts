@@ -117,7 +117,7 @@ export function parseOutputSize(log: string): { width: number; height: number } 
   return size ? { width: Number(size[1]), height: Number(size[2]) } : null;
 }
 
-type VideoPacket = {
+export type VideoPacket = {
   time: number;
   duration: number;
   size: number;

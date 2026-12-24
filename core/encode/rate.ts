@@ -11,6 +11,10 @@ export const GENERATION = 3;
 // at a fifth of its cap. A bigger buffer fixed it too, but grew small busy clips.
 const MIN_BITS_PER_PIXEL = 0.01;
 
+// The most either may be: libavcodec takes them in bits, up to INT_MAX. An
+// intra-frame source (ProRes, DNxHR) can pass that at high quality.
+const MAX_KBITS = Math.floor((2 ** 31 - 1) / 1000);
+
 export type RateCap = {
   // kb/s
   maxrate: number;
@@ -62,6 +66,6 @@ export function rateCap(
   }
   const sourceKbps = (peak * 8) / 1000 / span;
   const ceiling = Math.max(sourceKbps * factor * GENERATION, (pixels * MIN_BITS_PER_PIXEL) / 1000);
-  const maxrate = Math.max(8, Math.round((ceiling * quality) / 100));
-  return { maxrate, bufsize: Math.round(maxrate * window) };
+  const maxrate = Math.min(MAX_KBITS, Math.max(8, Math.round((ceiling * quality) / 100)));
+  return { maxrate, bufsize: Math.min(MAX_KBITS, Math.round(maxrate * window)) };
 }
