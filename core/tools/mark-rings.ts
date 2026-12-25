@@ -57,19 +57,22 @@ export function distances(shape: Uint8Array, { width, height, x, y, LW }: Sheet)
 // shorter: a thin line every `period` px out from the shape, a fainter dark
 // one along its outside so it shows on white too, both fading outwards.
 export function drawRings(distance: Float32Array, side: number): Uint8Array {
-  const { ringLine, ringGap, ringNear, ringFar, ringFallRatio } = MARK;
+  const { ringLine, ringGap, ringSoft, ringNear, ringFar, ringFallRatio } = MARK;
   const scale = Math.max(1, side / 1080);
-  const line = ringLine * scale;
-  const period = (ringLine + ringGap) * scale;
-  // A pixel's share under the line nearest `d`.
-  const cover = (d: number) => {
+  const soft = ringSoft * scale;
+  // Whole pixels, so a straight side's lines all fall on them alike.
+  const period = Math.round((ringLine + ringGap) * scale);
+  const peak = ringLine / (ringSoft * Math.sqrt(2 * Math.PI));
+  // The line nearest `d`, a Gaussian across: as bright wherever it falls
+  // between pixels, where a hard edge flickers.
+  const line = (d: number) => {
     const off = d - period * Math.max(1, Math.round(d / period));
-    return Math.max(0, Math.min(off + 0.5, line / 2) - Math.max(off - 0.5, -line / 2));
+    return peak * Math.exp(-((off / soft) ** 2) / 2);
   };
   const sheet = new Uint8Array(distance.length);
   distance.forEach((d, i) => {
     const strength = ringFar + (ringNear - ringFar) * Math.exp(-d / (side * ringFallRatio));
-    const ink = d <= 0 ? 0 : cover(d) - 0.6 * cover(d - line - 0.25);
+    const ink = d <= 0 ? 0 : line(d) - 0.6 * line(d - 2.5 * soft);
     sheet[i] = Math.max(1, Math.min(255, Math.round(128 + strength * ink)));
   });
   return sheet;

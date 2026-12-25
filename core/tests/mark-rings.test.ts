@@ -30,14 +30,22 @@ it("measures diagonally from a corner", () => {
 });
 
 it("leaves the shape clear and draws lines a period apart, fading but reaching far", () => {
-  // Lines 4.75 px apart: the 4th is at 19, the 400th at 1900.
-  const sheet = drawRings(Float32Array.of(0, 19, 21, 190, 1900), 1080);
+  // Lines 5 px apart: the 4th is at 20, the 400th at 2000.
+  const sheet = drawRings(Float32Array.of(0, 20, 22, 200, 2000), 1080);
   expect(sheet[0]).toBe(128);
-  expect(sheet[1]).toBeGreaterThan(190);
+  expect(sheet[1]).toBeGreaterThan(160);
   expect(sheet[2]).toBeLessThanOrEqual(128);
   expect(sheet[1]).toBeGreaterThan(sheet[3]);
   expect(sheet[3]).toBeGreaterThan(sheet[4]);
-  expect(sheet[4]).toBeGreaterThan(134);
+  expect(sheet[4]).toBeGreaterThan(130);
+});
+
+it("draws a line as bright wherever it falls between pixels", () => {
+  const light = [0, 0.25, 0.5, 0.75].map((phase) => {
+    const across = Float32Array.from({ length: 5 }, (_, i) => 18 + i + phase);
+    return drawRings(across, 1080).reduce((sum, v) => sum + Math.max(0, v - 128), 0);
+  });
+  expect(Math.max(...light) / Math.min(...light)).toBeLessThan(1.15);
 });
 
 describe("ringsGraph", () => {
