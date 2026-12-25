@@ -293,21 +293,6 @@ export const Mark = () => {
                 </label>
               </div>
             ))}
-            {import.meta.env.DEV && (
-              <div className={form.formGroup} style={{ marginTop: "0.75rem" }}>
-                <span id="markDebug-removal" className={form.label}>
-                  Simulate removal
-                </span>
-                <ToggleGroup
-                  labelledBy="markDebug-removal"
-                  options={REMOVERS}
-                  value={remover}
-                  onValueChange={setRemover}
-                  disabled={false}
-                  size="small"
-                />
-              </div>
-            )}
             <div className={styles.rotaryRow}>
               {TUNING_KNOBS.map(({ key, label, unit, ...range }) => (
                 <div key={key} onDoubleClick={() => setTuneValue(key, TUNED[key])}>
@@ -324,6 +309,21 @@ export const Mark = () => {
                 </div>
               ))}
             </div>
+            {import.meta.env.DEV && (
+              <div className={form.formGroup} style={{ marginTop: "0.75rem" }}>
+                <span id="markDebug-removal" className={form.label}>
+                  Simulate removal
+                </span>
+                <ToggleGroup
+                  labelledBy="markDebug-removal"
+                  options={REMOVERS}
+                  value={remover}
+                  onValueChange={setRemover}
+                  disabled={false}
+                  size="small"
+                />
+              </div>
+            )}
           </Popover>
         </>
       )}
