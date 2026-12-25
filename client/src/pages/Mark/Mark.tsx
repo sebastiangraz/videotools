@@ -28,6 +28,7 @@ import {
   type MarkView,
 } from "@videotools/core/tools/mark-config";
 import { useMarkPreview, type MarkTuning } from "./useMarkPreview";
+import { useRemoval } from "./removal/useRemoval";
 import form from "@src/form.module.css";
 import styles from "./Mark.module.css";
 import { Tooltip } from "@src/components/Tooltip/Tooltip";
@@ -99,6 +100,8 @@ export const Mark = () => {
   const debug = useDebugMode();
   const [debugView, setDebugView] = useState<MarkView>("render");
   const [tuning, setTuning] = useState(TUNED);
+  const [simulateRemoval, setSimulateRemoval] = useState(false);
+  const removing = debug && simulateRemoval;
   const setTuneValue = (key: keyof MarkTuning, value: number) =>
     setTuning((tuned) => ({ ...tuned, [key]: value }));
 
@@ -112,7 +115,9 @@ export const Mark = () => {
     debug ? debugView : "render",
     debug ? tuning : TUNED,
     fortify,
+    removing,
   );
+  const removal = useRemoval(removing, preview);
   // Off the length the preview's frames land with, so its first round is right.
   const still = source.file !== null && isStillImage(source.file) && preview.duration === 0;
   const route = still ? null : shuffle;
@@ -230,11 +235,11 @@ export const Mark = () => {
           >
             <figure
               aria-label="watermark preview"
-              aria-busy={preview.loading}
+              aria-busy={preview.loading || removal.busy}
               className={styles.markPreview}
               style={{ aspectRatio }}
             >
-              {preview.previewUrls.map(
+              {removal.urls.map(
                 (url, i) =>
                   url && (
                     <img
@@ -256,7 +261,7 @@ export const Mark = () => {
                 className={styles.markPreviewFrame}
               />
             </figure>
-            <div className={styles.markPreviewLoading} hidden={!preview.loading}>
+            <div className={styles.markPreviewLoading} hidden={!preview.loading && !removal.busy}>
               <Spinner />
             </div>
             {preview.frameCount > 1 && (
@@ -288,6 +293,19 @@ export const Mark = () => {
                 </label>
               </div>
             ))}
+            {import.meta.env.DEV && (
+              <div className={form.switchRow}>
+                <Switch
+                  id="markDebug-removal"
+                  checked={simulateRemoval}
+                  onCheckedChange={setSimulateRemoval}
+                  disabled={false}
+                />
+                <label htmlFor="markDebug-removal" className={form.label}>
+                  Simulate removal
+                </label>
+              </div>
+            )}
             <div className={styles.rotaryRow}>
               {TUNING_KNOBS.map(({ key, label, unit, ...range }) => (
                 <div key={key} onDoubleClick={() => setTuneValue(key, TUNED[key])}>
