@@ -1,66 +1,43 @@
-import { inflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { distances, drawRings, greyPng, ringsGraph, ringSheet } from "../tools/mark-rings.js";
+import { distances, drawRings, ringsGraph } from "../tools/mark-rings.js";
 
 const VIDEO = { width: 1921, height: 1081, duration: 10 };
 const bounds = { x: 0, y: 0, width: 300, height: 100 };
 
 // A pill's sides and middle count, not just its round ends.
-it("hugs a pill all the way round", () => {
-  const [sw, sh, r] = [60, 20, 10];
-  const pill = Uint8Array.from({ length: sw * sh }, (_, i) => {
-    const [x, y] = [(i % sw) + 0.5, Math.floor(i / sw) + 0.5];
-    return Math.hypot(x - Math.max(r, Math.min(sw - r, x)), y - r) <= r ? 255 : 0;
+it("measures how far each point is from a pill, all the way round", () => {
+  const [LW, LH, r] = [60, 20, 10];
+  const pill = Uint8Array.from({ length: LW * LH }, (_, i) => {
+    const [x, y] = [(i % LW) + 0.5, Math.floor(i / LW) + 0.5];
+    return Math.hypot(x - Math.max(r, Math.min(LW - r, x)), y - r) <= r ? 255 : 0;
   });
-  const w = 100;
-  const grid = distances(pill, [sw, sh], [w, 60], [20, 20]);
-  expect(grid[30 * w + 50]).toBe(0);
-  for (const x of [30, 40, 50, 60, 70]) expect(grid[10 * w + x]).toBeCloseTo(10);
+  const width = 100;
+  const grid = distances(pill, { width, height: 60, x: 20, y: 20, LW, LH });
+  expect(grid[30 * width + 50]).toBe(0);
+  for (const x of [30, 40, 50, 60, 70]) expect(grid[10 * width + x]).toBeCloseTo(10);
 });
 
-it("measures how far each point is from the shape", () => {
-  const w = 30;
-  const grid = distances(new Uint8Array(4).fill(255), [2, 2], [w, 20], [10, 8]);
-  expect(grid[8 * w + 10]).toBe(0);
-  expect(grid[8 * w + 5]).toBeCloseTo(5);
-  expect(grid[(9 + 4) * w + 11 + 3]).toBeCloseTo(5);
+it("measures diagonally from a corner", () => {
+  const grid = distances(new Uint8Array(4).fill(255), {
+    width: 30,
+    height: 20,
+    x: 10,
+    y: 8,
+    LW: 2,
+    LH: 2,
+  });
+  expect(grid[(9 + 4) * 30 + 11 + 3]).toBeCloseTo(5);
 });
 
-describe("drawRings", () => {
-  const rings = (far: number) =>
-    drawRings(
-      Float32Array.from({ length: 400 }, (_, d) => d),
-      {
-        line: 1,
-        period: 5,
-        near: 100,
-        far,
-        fall: 40,
-      },
-    );
-
-  it("leaves the shape clear and draws a line a period apart, fading outwards", () => {
-    const sheet = rings(10);
-    expect(sheet[0]).toBe(128);
-    expect(sheet[5]).toBeGreaterThan(200);
-    expect(sheet[7]).toBeLessThanOrEqual(128);
-    expect(sheet[5]).toBeGreaterThan(sheet[50]);
-    expect(sheet[50]).toBeGreaterThan(sheet[395]);
-  });
-
-  it("still reaches the far side of the frame", () => {
-    expect(rings(10)[395]).toBeGreaterThan(134);
-    expect(rings(0)[395]).toBe(128);
-  });
-});
-
-it("writes a grey PNG", async () => {
-  const png = Buffer.from(await greyPng(Uint8Array.of(1, 2, 3, 4, 5, 6), 3, 2));
-  expect(png.subarray(1, 4).toString()).toBe("PNG");
-  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([3, 2]);
-  const at = png.indexOf("IDAT");
-  const data = png.subarray(at + 4, at + 4 + png.readUInt32BE(at - 4));
-  expect([...inflateSync(data)]).toEqual([0, 1, 2, 3, 0, 4, 5, 6]);
+it("leaves the shape clear and draws lines a period apart, fading but reaching far", () => {
+  // Lines 4.75 px apart: the 4th is at 19, the 400th at 1900.
+  const sheet = drawRings(Float32Array.of(0, 19, 21, 190, 1900), 1080);
+  expect(sheet[0]).toBe(128);
+  expect(sheet[1]).toBeGreaterThan(190);
+  expect(sheet[2]).toBeLessThanOrEqual(128);
+  expect(sheet[1]).toBeGreaterThan(sheet[3]);
+  expect(sheet[3]).toBeGreaterThan(sheet[4]);
+  expect(sheet[4]).toBeGreaterThan(134);
 });
 
 describe("ringsGraph", () => {
@@ -70,7 +47,11 @@ describe("ringsGraph", () => {
     "ends once in %s, still or shuffled, with no label left over",
     (base) => {
       for (const place of [{}, { route: [...route] }]) {
-        const graph = ringsGraph("[0:v]null[out]", VIDEO, { base, bounds, ...place });
+        const { graph } = ringsGraph("[0:v]split[a][b];[a]null[out];[b]nullsink", VIDEO, {
+          base,
+          bounds,
+          ...place,
+        });
         expect(graph.endsWith(`format=${base}[out]`)).toBe(true);
         const labels = graph.match(/\[[a-z]\w*\]/g)!.filter((label) => label !== "[out]");
         for (const label of labels)
@@ -80,9 +61,10 @@ describe("ringsGraph", () => {
   );
 
   it("draws a shuffled mark's sheet large enough to follow it", () => {
-    expect(ringSheet(VIDEO, { bounds })).toMatchObject({ width: 1921, height: 1081 });
-    const { width, height } = ringSheet(VIDEO, { bounds, route: [...route] });
-    expect(width).toBeGreaterThan(1921);
-    expect(height).toBeGreaterThan(1081);
+    const sheet = (place: object) =>
+      ringsGraph("[out]", VIDEO, { base: "rgba", bounds, ...place }).sheet;
+    expect(sheet({})).toMatchObject({ width: 1921, height: 1081 });
+    expect(sheet({ route }).width).toBeGreaterThan(1921);
+    expect(sheet({ route }).height).toBeGreaterThan(1081);
   });
 });

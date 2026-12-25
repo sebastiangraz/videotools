@@ -114,8 +114,8 @@ export function watermarkLayout(
   return { VW, VH, LW, LH, margin, gap, LX, LY };
 }
 
-// Where the mark stands: its layout, and given a route the stops it makes, a
-// stay each, looping it. A clip of unknown length stays put.
+// Where the mark stands: its layout, and the stops it makes, a stay each: given
+// a route its positions in turn, looping it. A clip of unknown length stays put.
 export function markPath(
   video: { width: number; height: number; duration: number },
   bounds: { width: number; height: number },
@@ -127,7 +127,7 @@ export function markPath(
 ) {
   const layout = watermarkLayout(video, bounds, size, position);
   const rotating = route.length > 1 && video.duration > 0;
-  const stops = route.map((at) => watermarkLayout(video, bounds, size, at));
+  const stops = rotating ? route.map((at) => watermarkLayout(video, bounds, size, at)) : [layout];
   const stays = markStays(video.duration);
   const period = video.duration / stays;
   // Frames past the probed length hold the last stay.

@@ -86,9 +86,10 @@ async function markGraph(
   await light?.write();
   // The debug views stay clean.
   if (!fortify || (options.view ?? "render") !== "render") return { graph, images: [logoPng] };
-  const place = { ...options, bounds, base: options.base ?? "yuv420p" };
-  const ringsPng = await writeRings(ff, workDir, logoPng, frame, place);
-  return { graph: ringsGraph(graph, frame, place), images: [logoPng, ringsPng] };
+  const base = options.base ?? "yuv420p";
+  const rings = ringsGraph(graph, frame, { ...options, bounds, base });
+  const ringsImage = await writeRings(ff, workDir, logoPng, frame, bounds, rings.sheet);
+  return { graph: rings.graph, images: [logoPng, ringsImage] };
 }
 
 async function addWatermark(
