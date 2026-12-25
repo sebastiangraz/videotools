@@ -28,7 +28,7 @@ import {
   type MarkView,
 } from "@videotools/core/tools/mark-config";
 import { useMarkPreview, type MarkTuning } from "./useMarkPreview";
-import { useRemoval } from "./removal/useRemoval";
+import { REMOVERS, useRemoval, type Remover } from "./removal/useRemoval";
 import form from "@src/form.module.css";
 import styles from "./Mark.module.css";
 import { Tooltip } from "@src/components/Tooltip/Tooltip";
@@ -100,8 +100,8 @@ export const Mark = () => {
   const debug = useDebugMode();
   const [debugView, setDebugView] = useState<MarkView>("render");
   const [tuning, setTuning] = useState(TUNED);
-  const [simulateRemoval, setSimulateRemoval] = useState(false);
-  const removing = debug && simulateRemoval;
+  const [remover, setRemover] = useState<Remover>("off");
+  const removing = debug ? remover : "off";
   const setTuneValue = (key: keyof MarkTuning, value: number) =>
     setTuning((tuned) => ({ ...tuned, [key]: value }));
 
@@ -115,7 +115,7 @@ export const Mark = () => {
     debug ? debugView : "render",
     debug ? tuning : TUNED,
     fortify,
-    removing,
+    removing !== "off",
   );
   const removal = useRemoval(removing, preview);
   // Off the length the preview's frames land with, so its first round is right.
@@ -294,16 +294,18 @@ export const Mark = () => {
               </div>
             ))}
             {import.meta.env.DEV && (
-              <div className={form.switchRow}>
-                <Switch
-                  id="markDebug-removal"
-                  checked={simulateRemoval}
-                  onCheckedChange={setSimulateRemoval}
-                  disabled={false}
-                />
-                <label htmlFor="markDebug-removal" className={form.label}>
+              <div className={form.formGroup} style={{ marginTop: "0.75rem" }}>
+                <span id="markDebug-removal" className={form.label}>
                   Simulate removal
-                </label>
+                </span>
+                <ToggleGroup
+                  labelledBy="markDebug-removal"
+                  options={REMOVERS}
+                  value={remover}
+                  onValueChange={setRemover}
+                  disabled={false}
+                  size="small"
+                />
               </div>
             )}
             <div className={styles.rotaryRow}>

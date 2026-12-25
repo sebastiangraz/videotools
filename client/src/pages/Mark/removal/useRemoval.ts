@@ -3,6 +3,15 @@ import { useErrorMessage } from "@src/hooks/useMessage";
 import type { MarkPosition, MarkSize } from "@videotools/core/tools/mark-config";
 import { watermarkLayout } from "@videotools/core/tools/mark-graph";
 
+export const REMOVERS = [
+  { value: "off", label: "Off" },
+  { value: "lama", label: "LaMa" },
+  // The frame smoothed first, which wipes thin rings.
+  { value: "lama-2x", label: "LaMa-2x" },
+  { value: "migan", label: "MI-GAN" },
+] as const;
+export type Remover = (typeof REMOVERS)[number]["value"];
+
 type Marked = {
   previewUrls: string[];
   // What the renders were asked with.
@@ -48,6 +57,7 @@ async function logoBounds(logo: File) {
 
 async function removeMark(
   url: string,
+  remover: Remover,
   bounds: { width: number; height: number },
   size: MarkSize | number,
   position: MarkPosition,
@@ -59,14 +69,22 @@ async function removeMark(
   const margin = Math.round(Math.min(frame.width, frame.height) * BOX_MARGIN);
   frame.close();
   const box = [LX - margin, LY - margin, LW + 2 * margin, LH + 2 * margin].map(Math.round);
-  const response = await fetch(`/__removal?box=${box.join()}`, { method: "POST", body, signal });
+  const response = await fetch(`/__removal?model=${remover}&box=${box.join()}`, {
+    method: "POST",
+    body,
+    signal,
+  });
   if (!response.ok) throw new Error(await response.text());
   return URL.createObjectURL(await response.blob());
 }
 
 // The preview's renders with the mark painted out, the shown one first; the
 // rest keep the mark until their turn. Dev server only.
-export function useRemoval(on: boolean, { previewUrls, request, loading, shownRender }: Marked) {
+export function useRemoval(
+  remover: Remover,
+  { previewUrls, request, loading, shownRender }: Marked,
+) {
+  const on = remover !== "off";
   // `of` is the renders these are for: any others show as they are.
   const [cleaned, setCleaned] = useState<{ of: string[]; urls: string[] } | null>(null);
   const [failed, setFailed] = useState<{ of: string[]; error: Error } | null>(null);
@@ -88,7 +106,14 @@ export function useRemoval(on: boolean, { previewUrls, request, loading, shownRe
       const first = Math.max(0, shown.current);
       for (let n = 0; n < previewUrls.length; n++) {
         const i = (first + n) % previewUrls.length;
-        const url = await removeMark(previewUrls[i], bounds, size, frames[i].position, stop.signal);
+        const url = await removeMark(
+          previewUrls[i],
+          remover,
+          bounds,
+          size,
+          frames[i].position,
+          stop.signal,
+        );
         if (stop.signal.aborted) return URL.revokeObjectURL(url);
         urls[i] = url;
         setCleaned({ of: previewUrls, urls: [...urls] });
@@ -104,7 +129,7 @@ export function useRemoval(on: boolean, { previewUrls, request, loading, shownRe
       setCleaned(null);
       setFailed(null);
     };
-  }, [ready, previewUrls, request]);
+  }, [ready, remover, previewUrls, request]);
 
   const current = on && cleaned?.of === previewUrls ? cleaned.urls : [];
   const error = on && failed?.of === previewUrls ? failed.error : null;
