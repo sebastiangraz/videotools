@@ -93,6 +93,7 @@ export const Mark = () => {
   const [position, setPosition] = useState<MarkPosition>("bottom-right");
   // Reshuffled for each export.
   const [shuffle, setShuffle] = useState<MarkPosition[] | null>(null);
+  const [fortify, setFortify] = useState(false);
   const [quality, setQuality] = useState<number>(100);
   const [previewZoomed, setPreviewZoomed] = useState(false);
   const debug = useDebugMode();
@@ -110,6 +111,7 @@ export const Mark = () => {
     shuffle,
     debug ? debugView : "render",
     debug ? tuning : TUNED,
+    fortify,
   );
   // Off the length the preview's frames land with, so its first round is right.
   const still = source.file !== null && isStillImage(source.file) && preview.duration === 0;
@@ -149,6 +151,7 @@ export const Mark = () => {
         size,
         position,
         route,
+        fortify,
         quality,
         tuning: debug ? tuning : null,
       },
@@ -191,6 +194,7 @@ export const Mark = () => {
         size,
         style: styleMode,
         shuffle: shuffling,
+        fortify,
         quality,
       })}
     >
@@ -367,6 +371,19 @@ export const Mark = () => {
               disabled={run.busy}
             />
           </div>
+        </div>
+      )}
+      {watermark && (
+        <div className={form.switchRow}>
+          <Switch
+            id="markFortify"
+            checked={fortify}
+            onCheckedChange={setFortify}
+            disabled={run.busy}
+          />
+          <label htmlFor="markFortify" className={form.label}>
+            Fortify
+          </label>
         </div>
       )}
     </ToolPanel>

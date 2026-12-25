@@ -179,6 +179,7 @@ const COMMANDS: Record<
       },
       style: { arg: "style", values: MARK_STYLES, default: "glass" },
       shuffle: { help: "randomly shuffle the --position value over time" },
+      fortify: { help: "repeat the logo's outline over the picture, to hinder watermark removers" },
       quality: QUALITY,
     },
     options: (values) => ({
@@ -187,6 +188,7 @@ const COMMANDS: Record<
       position: values.position,
       // A new one each file, as the page draws one each export.
       route: values.shuffle ? shuffleRoute(values.position as MarkPosition) : null,
+      fortify: values.fortify === true,
       quality: Number(values.quality),
     }),
   },

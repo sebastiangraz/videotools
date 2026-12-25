@@ -208,6 +208,16 @@ export const MARK = {
   rotateCadence: 2,
   // Rotation fade in and fade out seconds, each.
   fadeSeconds: 0.25,
+
+  // Fortify's rings, the logo's outline repeated over the whole frame: line and
+  // gap in px on a 1080 frame, scaled up on a larger one; strength out of 255
+  // at the logo and far from it, and how fast it falls, fraction of the width
+  // and height minimum.
+  ringLine: 0.75,
+  ringGap: 4,
+  ringNear: 110,
+  ringFar: 16,
+  ringFallRatio: 0.16,
 };
 
 // The clip in equal stays, as many as rotateCadence fits but two at least, so

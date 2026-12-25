@@ -114,6 +114,34 @@ export function watermarkLayout(
   return { VW, VH, LW, LH, margin, gap, LX, LY };
 }
 
+// Where the mark stands: its layout, and given a route the stops it makes, a
+// stay each, looping it. A clip of unknown length stays put.
+export function markPath(
+  video: { width: number; height: number; duration: number },
+  bounds: { width: number; height: number },
+  {
+    size,
+    position,
+    route = [],
+  }: { size?: MarkSize | number; position?: MarkPosition; route?: MarkPosition[] },
+) {
+  const layout = watermarkLayout(video, bounds, size, position);
+  const rotating = route.length > 1 && video.duration > 0;
+  const stops = route.map((at) => watermarkLayout(video, bounds, size, at));
+  const stays = markStays(video.duration);
+  const period = video.duration / stays;
+  // Frames past the probed length hold the last stay.
+  const stop = `mod(min(floor(t/${period}),${stays - 1}),${stops.length})`;
+  // What a layout gives at the mark's stop, for crop and overlay.
+  const at = (value: (stand: typeof layout) => number) =>
+    rotating
+      ? `'st(0,${stop});${stops.map((stand, i) => `${value(stand)}*eq(ld(0),${i})`).join("+")}'`
+      : value(layout);
+  // The logo box's corner less `inset`.
+  const corner = (inset = 0) => [at(({ LX }) => LX - inset), at(({ LY }) => LY - inset)];
+  return { layout, rotating, stops, stays, period, at, corner };
+}
+
 // c' = (1-s)·luma + s·c. colorchannelmixer has no offset term, so tints are luts.
 const LUMA: Record<string, number> = { r: 0.299, g: 0.587, b: 0.114 };
 const saturation = (s: number) =>
@@ -166,25 +194,14 @@ export function watermarkGraph(
   },
 ): string {
   const M = { ...MARK, ...tuning, ...MARK_BY_VIEW[view] };
-  const layout = watermarkLayout(video, bounds, size, position);
+  const { layout, rotating, stops, stays, period, corner } = markPath(video, bounds, {
+    size,
+    position,
+    route,
+  });
   const { VW, VH, LW, LH, margin, gap } = layout;
-  // Given a route, the mark stops at each of its positions in turn, a stay
-  // each, looping it. A clip of unknown length stays put.
-  const rotating = route.length > 1 && video.duration > 0;
-  const stops = route.map((at) => watermarkLayout(video, bounds, size, at));
-  const stays = markStays(video.duration);
-  const period = video.duration / stays;
   // Short stays keep half their time whole.
   const fade = Math.min(M.fadeSeconds, period / 4);
-  // Frames past the probed length hold the last stay.
-  const stop = `mod(min(floor(t/${period}),${stays - 1}),${stops.length})`;
-  // The logo box's corner less `inset`, for crop and overlay.
-  const corner = (inset = 0) =>
-    (["LX", "LY"] as const).map((axis) =>
-      rotating
-        ? `'st(0,${stop});${stops.map((at, i) => `${at[axis] - inset}*eq(ld(0),${i})`).join("+")}'`
-        : layout[axis] - inset,
-    );
   // Ends a w×h rgba chain: clear at each move, fading out before it and in
   // after, whole at both ends of the clip. A 2px white clock off the video
   // holds the fade as its alpha (geq on the mark itself costs frames) and

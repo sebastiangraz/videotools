@@ -57,6 +57,7 @@ export function useMarkPreview(
   route: MarkPosition[] | null,
   view: MarkView,
   tuning: MarkTuning,
+  fortify: boolean,
 ) {
   const [frameBlobs, setFrameBlobs] = useState<Blob[]>([]);
   const [duration, setDuration] = useState(0);
@@ -103,9 +104,10 @@ export function useMarkPreview(
             size,
             view,
             tuning,
+            fortify,
           }
         : null,
-    [frameBlobs, watermark, styleMode, size, position, route, stays, view, tuning],
+    [frameBlobs, watermark, styleMode, size, position, route, stays, view, tuning, fortify],
   );
 
   useEffect(() => () => previewUrls.forEach((url) => URL.revokeObjectURL(url)), [previewUrls]);
