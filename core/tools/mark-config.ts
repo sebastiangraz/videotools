@@ -218,8 +218,12 @@ export const MARK = {
   ringGap: 4.25,
   ringSoft: 0.7,
   ringNear: 110,
-  ringFar: 16,
+  ringFar: 30,
   ringFallRatio: 0.16,
+  // How much of that lights and shades the picture in its own colour, and how
+  // much is laid on whatever is there: all that shows on black or white.
+  ringBlend: 0.6,
+  ringFloor: 0.2,
 };
 
 // The clip in equal stays, as many as rotateCadence fits but two at least, so

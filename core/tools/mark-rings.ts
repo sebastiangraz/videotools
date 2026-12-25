@@ -101,8 +101,8 @@ export async function writeRings(
   return file;
 }
 
-// Appended to a finished mark graph: input [2], the rings, laid on the luma
-// alone (an RGBA base's three colours). Still, but for following the mark:
+// Appended to a finished mark graph: input [2], the rings, lighting and shading
+// the picture in its own colours. Still, but for following the mark:
 // their sheet is the frame, and for a shuffled mark as much more as slides it
 // under every stop.
 export function ringsGraph(
@@ -120,8 +120,18 @@ export function ringsGraph(
   const rgb = base === "rgba";
   const [W, H] = [video.width, video.height].map(base === "yuv420p" ? floorEven : (n) => n);
   const cut = `crop=${W}:${H}:${at(({ LX }) => x - LX)}:${at(({ LY }) => y - LY)}:exact=1`;
-  const tone = rgb ? "format=gbrap" : `lut=c0='clip(round((val-16)*255/219),0,255)',format=${base}`;
-  const merge = (rgb ? [0, 1, 2] : [0]).map((c) => `c${c}_mode=grainmerge`).join(":");
+  // The rings in every plane: overlay scales a tone by ring/128, up to the
+  // middle, and multiply128 chroma by ring/32, so a quarter does the same.
+  // Filled in once the sheet has the picture's matrix, whose conversion would
+  // otherwise take them for colours.
+  const chroma = `lum(X/SW+(1/SW-1)/2,Y/SH+(1/SH-1)/2)/4`;
+  const tone = rgb
+    ? "format=gbrap"
+    : `lut=c0='clip(round((val-16)*255/219),0,255)',format=${base},geq=lum='lum(X,Y)':cb='${chroma}':cr='${chroma}'`;
+  const planes = (mode: string, uv: string, opacity: number) =>
+    [mode, rgb ? mode : uv, rgb ? mode : uv]
+      .map((m, c) => `c${c}_mode=${m}:c${c}_opacity=${m === "normal" ? 1 : opacity}`)
+      .join(":");
   const laid = [
     // In place: a glass graph goes on after its output.
     graph.replace(
@@ -131,12 +141,14 @@ export function ringsGraph(
     // Following a moving mark takes a sheet per frame, timed by the picture.
     ...(rotating
       ? [
-          `[beat]scale=${width}:${height}:flags=neighbor,format=gray[time]`,
-          `[2:v]format=gray[sheet]`,
-          `[time][sheet]blend=all_mode=normal:all_opacity=0,${cut},${tone}[rings]`,
+          `[beat]scale=${width}:${height}:flags=neighbor,format=${rgb ? "gbrap" : base}[time]`,
+          `[2:v]format=gray,${tone}[sheet]`,
+          `[time][sheet]blend=all_mode=normal:all_opacity=0,${cut}[rings]`,
         ]
       : [`[2:v]format=gray,${cut},${tone}[rings]`]),
-    `[pic][rings]blend=${merge},format=${base}[out]`,
+    `[rings]split[tint][floor]`,
+    `[pic][tint]blend=${planes("overlay", "multiply128", MARK.ringBlend)}[tinted]`,
+    `[tinted][floor]blend=${planes("grainmerge", "normal", MARK.ringFloor)},format=${base}[out]`,
   ].join(";");
   return { graph: laid, sheet: { width, height, x, y, LW, LH } };
 }
