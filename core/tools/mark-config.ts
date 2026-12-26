@@ -208,6 +208,25 @@ export const MARK = {
   rotateCadence: 2,
   // Rotation fade in and fade out seconds, each.
   fadeSeconds: 0.25,
+
+  // Fortify's rings, the logo's outline repeated around it: line,
+  // gap and the line's softness (sigma) in px on a 1080 frame, scaled up on a
+  // larger one. A softness under 0.7 beats with the pixels, as moire. Strength
+  // out of 255 at the logo and far from it, and how fast it falls, fraction of
+  // the width and height minimum.
+  ringLine: 0.75,
+  ringGap: 4.25,
+  ringSoft: 0.7,
+  ringNear: 110,
+  ringFar: 30,
+  ringFallRatio: 0.16,
+  // Share of the frame the rings spread over at most, wherever the logo is:
+  // full halfway out, then easing to nothing. The whole frame, unfaded, at 1.
+  ringCover: 0.4,
+  // How much of that lights and shades the picture in its own colour, and how
+  // much is laid on whatever is there: all that shows on black or white.
+  ringBlend: 0.6,
+  ringFloor: 0.2,
 };
 
 // The clip in equal stays, as many as rotateCadence fits but two at least, so
@@ -243,7 +262,11 @@ export function markSizeSpec(size: MarkSize | number) {
   if (above < 1) return { ...stops.at(above)!, scale };
   const [a, b] = stops.slice(above - 1);
   const t = (scale - a.scale) / (b.scale - a.scale);
-  return { scale, gap: a.gap * (1 - t) + b.gap * t, rim: a.rim * (1 - t) + b.rim * t };
+  return {
+    scale,
+    gap: a.gap * (1 - t) + b.gap * t,
+    rim: a.rim * (1 - t) + b.rim * t,
+  };
 }
 
 // Where along the frame's width and height the logo sits, 0 to 1.

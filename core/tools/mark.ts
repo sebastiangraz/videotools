@@ -25,6 +25,7 @@ import {
   type MarkView,
 } from "./mark-config.js";
 import { parseBounds, watermarkGraph, type Bounds } from "./mark-graph.js";
+import { ringsGraph, writeRings } from "./mark-rings.js";
 import { followLight } from "./mark-light.js";
 import type { Tool, ToolJob } from "./types.js";
 
@@ -45,6 +46,7 @@ type MarkLook = {
   view?: MarkView;
   route?: MarkPosition[];
   tuning?: MarkTuning;
+  fortify?: boolean;
 };
 
 export function markLook(options: Record<string, unknown>): Required<Omit<MarkLook, "route">> {
@@ -60,6 +62,7 @@ export function markLook(options: Record<string, unknown>): Required<Omit<MarkLo
         clamp(Object(options.tuning)[key], min, max, MARK[key as keyof MarkTuning]),
       ]),
     ),
+    fortify: options.fortify === true,
   };
 }
 
@@ -70,15 +73,23 @@ async function markGraph(
   file: string,
   frame: SourceProfile,
   opening: Promise<Logo>,
-  options: Omit<Parameters<typeof watermarkGraph>[2], "bounds" | "light">,
-): Promise<{ graph: string; logoPng: string }> {
+  {
+    fortify,
+    ...options
+  }: Omit<Parameters<typeof watermarkGraph>[2], "bounds" | "light"> & { fortify?: boolean },
+): Promise<{ graph: string; images: string[] }> {
   const [{ logoPng, logo, bounds }, light] = await Promise.all([
     opening,
     lit(options.style, options.view) ? followLight(ff, file, frame, workDir) : null,
   ]);
   const graph = watermarkGraph(frame, logo, { ...options, bounds, light });
   await light?.write();
-  return { graph, logoPng };
+  // The debug views stay clean.
+  if (!fortify || (options.view ?? "render") !== "render") return { graph, images: [logoPng] };
+  const base = options.base ?? "yuv420p";
+  const rings = ringsGraph(graph, frame, { ...options, bounds, base });
+  const ringsImage = await writeRings(ff, workDir, logoPng, frame, bounds, rings.sheet);
+  return { graph: rings.graph, images: [logoPng, ringsImage] };
 }
 
 async function addWatermark(
@@ -90,7 +101,7 @@ async function addWatermark(
   const frame = source.still
     ? { ...source.profile, ...(await job.ff.shownSize(source.path)) }
     : source.profile;
-  const { graph, logoPng } = await markGraph(
+  const { graph, images } = await markGraph(
     job,
     source.path,
     frame,
@@ -108,7 +119,7 @@ async function addWatermark(
   );
   return sourceRender(source, {
     // overlay holds the one-frame logo stream for the whole video.
-    inputArgs: ["-i", source.path, "-i", logoPng],
+    inputArgs: [source.path, ...images].flatMap((file) => ["-i", file]),
     filter: graph,
     keepAudio: true,
     width: frame.width,
@@ -127,6 +138,7 @@ export async function renderWatermarkFrames(
     size = "medium",
     view = "render",
     tuning,
+    fortify,
   }: Omit<MarkLook, "position" | "route"> & {
     frames: { file: string; position: MarkPosition }[];
     logoFile: string;
@@ -139,21 +151,19 @@ export async function renderWatermarkFrames(
       // Each frame tracks its own light.
       const frameDir = path.join(workDir, String(n));
       await fs.mkdir(frameDir, { recursive: true });
-      const { graph, logoPng } = await markGraph({ ff, workDir: frameDir }, file, frame, opening, {
+      const { graph, images } = await markGraph({ ff, workDir: frameDir }, file, frame, opening, {
         style,
         size,
         position,
         view,
         tuning,
+        fortify,
       });
 
       const outputFile = path.join(frameDir, "preview.jpg");
       await ff.runFFmpeg([
         "-y",
-        "-i",
-        file,
-        "-i",
-        logoPng,
+        ...[file, ...images].flatMap((input) => ["-i", input]),
         "-filter_complex",
         graph,
         "-map",
@@ -226,7 +236,7 @@ async function logoBounds(ff: FFmpeg, logoFile: string, logo: MediaInfo): Promis
 // Inputs: the source, then the logo (PNG or SVG).
 export const mark: Tool = async (job) => {
   const { workDir, inputs, options } = job;
-  const { style, size, position, view, tuning } = markLook(options);
+  const { style, size, position, view, tuning, fortify } = markLook(options);
   const route =
     Array.isArray(options.route) && options.route.every(isMarkPosition) ? options.route : [];
   const quality = clampInt(options.quality, ...RANGES.quality, 90);
@@ -238,7 +248,7 @@ export const mark: Tool = async (job) => {
   const logoPath = path.join(workDir, `logo${fileExt(inputs[1].name, ".png")}`);
   await inputs[1].save(logoPath);
   console.log(
-    `Adding watermark to ${format} (${size}, ${style}, ${position}${route.length > 1 ? " shuffled" : ""}, quality ${quality})...`,
+    `Adding watermark to ${format} (${size}, ${style}, ${position}${route.length > 1 ? " shuffled" : ""}${fortify ? ", fortified" : ""}, quality ${quality})...`,
   );
 
   const render = await addWatermark(job, source, {
@@ -249,6 +259,7 @@ export const mark: Tool = async (job) => {
     view,
     route,
     tuning,
+    fortify,
   });
   const outputPath = still
     ? await encodeStill(job, render, { format: still, quality })

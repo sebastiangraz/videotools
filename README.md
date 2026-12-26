@@ -14,7 +14,7 @@ bun run format                  # oxfmt
 bun run typecheck               # core + cli + client
 
 bun run smoke name              # → .smoke/name/
-bun run smoke name mark         # → .smoke/name/mark · [mark|light|quality] multiple allowed
+bun run smoke name mark         # → .smoke/name/mark · [mark|light|quality|rings] multiple allowed
 bun run smoke name mark:debug   # → .smoke/name/mark/debug · [:debug|deboss|depthmap|glass|metal] comma-separated
 
 bun add -g vercel               # Vercel CLI
@@ -81,4 +81,4 @@ Both run the same pinned ffmpeg, built from the same tag with no version workaro
 
 The WebAssembly builds are committed in `client/public/engine/`, in a folder named after a hash of its files. Browsers cache them as immutable, so a rebuild goes into a new folder and `GLUE_URL` in `client/src/engine/exec.ts` must point to it. `bun run test` fails on a mismatch and shows the expected name.
 
-Unit tests never spawn the binaries. The smoke suites in `scripts/smoke/` do, on the files in `scripts/smoke/assets/`: `mark` and `light` render grids of marked clips for visual review, and `quality` scores every tool's results with SSIM, PSNR and VMAF, failing below the minimums in `quality.mjs`.
+Unit tests never spawn the binaries. The smoke suites in `scripts/smoke/` do, on the files in `scripts/smoke/assets/`: `mark` and `light` render grids of marked clips for visual review, and `quality` scores every tool's results with SSIM, PSNR and VMAF, failing below the minimums in `quality.mjs`. `rings` scores Fortify's settings in `rings.mjs` (needs [uv](https://docs.astral.sh/uv/)): how much its rings show against the damage simulated removers leave.

@@ -28,6 +28,7 @@ import {
   type MarkView,
 } from "@videotools/core/tools/mark-config";
 import { useMarkPreview, type MarkTuning } from "./useMarkPreview";
+import { REMOVERS, useRemoval, type Remover } from "./removal/useRemoval";
 import form from "@src/form.module.css";
 import styles from "./Mark.module.css";
 import { Tooltip } from "@src/components/Tooltip/Tooltip";
@@ -93,11 +94,14 @@ export const Mark = () => {
   const [position, setPosition] = useState<MarkPosition>("bottom-right");
   // Reshuffled for each export.
   const [shuffle, setShuffle] = useState<MarkPosition[] | null>(null);
+  const [fortify, setFortify] = useState(false);
   const [quality, setQuality] = useState<number>(100);
   const [previewZoomed, setPreviewZoomed] = useState(false);
   const debug = useDebugMode();
   const [debugView, setDebugView] = useState<MarkView>("render");
   const [tuning, setTuning] = useState(TUNED);
+  const [remover, setRemover] = useState<Remover>("off");
+  const removing = debug ? remover : "off";
   const setTuneValue = (key: keyof MarkTuning, value: number) =>
     setTuning((tuned) => ({ ...tuned, [key]: value }));
 
@@ -110,7 +114,10 @@ export const Mark = () => {
     shuffle,
     debug ? debugView : "render",
     debug ? tuning : TUNED,
+    fortify,
+    removing !== "off",
   );
+  const removal = useRemoval(removing, preview);
   // Off the length the preview's frames land with, so its first round is right.
   const still = source.file !== null && isStillImage(source.file) && preview.duration === 0;
   const route = still ? null : shuffle;
@@ -149,6 +156,7 @@ export const Mark = () => {
         size,
         position,
         route,
+        fortify,
         quality,
         tuning: debug ? tuning : null,
       },
@@ -191,6 +199,7 @@ export const Mark = () => {
         size,
         style: styleMode,
         shuffle: shuffling,
+        fortify,
         quality,
       })}
     >
@@ -226,11 +235,11 @@ export const Mark = () => {
           >
             <figure
               aria-label="watermark preview"
-              aria-busy={preview.loading}
+              aria-busy={preview.loading || removal.busy}
               className={styles.markPreview}
               style={{ aspectRatio }}
             >
-              {preview.previewUrls.map(
+              {removal.urls.map(
                 (url, i) =>
                   url && (
                     <img
@@ -252,7 +261,7 @@ export const Mark = () => {
                 className={styles.markPreviewFrame}
               />
             </figure>
-            <div className={styles.markPreviewLoading} hidden={!preview.loading}>
+            <div className={styles.markPreviewLoading} hidden={!preview.loading && !removal.busy}>
               <Spinner />
             </div>
             {preview.frameCount > 1 && (
@@ -300,6 +309,21 @@ export const Mark = () => {
                 </div>
               ))}
             </div>
+            {import.meta.env.DEV && (
+              <div className={form.formGroup} style={{ marginTop: "0.75rem" }}>
+                <span id="markDebug-removal" className={form.label}>
+                  Simulate removal
+                </span>
+                <ToggleGroup
+                  labelledBy="markDebug-removal"
+                  options={REMOVERS}
+                  value={remover}
+                  onValueChange={setRemover}
+                  disabled={false}
+                  size="small"
+                />
+              </div>
+            )}
           </Popover>
         </>
       )}
@@ -367,6 +391,19 @@ export const Mark = () => {
               disabled={run.busy}
             />
           </div>
+        </div>
+      )}
+      {watermark && (
+        <div className={form.switchRow}>
+          <Switch
+            id="markFortify"
+            checked={fortify}
+            onCheckedChange={setFortify}
+            disabled={run.busy}
+          />
+          <label htmlFor="markFortify" className={form.label}>
+            Fortify
+          </label>
         </div>
       )}
     </ToolPanel>
