@@ -89,23 +89,32 @@ export function ringReach(
 // one along its outside so it shows on white too, both fading outwards.
 export function drawRings(distance: Float32Array, side: number, reach = Infinity): Uint8Array {
   const { ringLine, ringGap, ringSoft, ringNear, ringFar, ringFallRatio } = MARK;
+  const { ringAccent, ringEvery, ringStart } = MARK;
   const scale = Math.max(1, side / 1080);
   const soft = ringSoft * scale;
   // Whole pixels, so a straight side's lines all fall on them alike.
   const period = Math.round((ringLine + ringGap) * scale);
   const peak = ringLine / (ringSoft * Math.sqrt(2 * Math.PI));
-  // The line nearest `d`, a Gaussian across: as bright wherever it falls
-  // between pixels, where a hard edge flickers.
-  const line = (d: number) => {
-    const off = d - period * Math.max(1, Math.round(d / period));
+  // The line nearest `d` of those `every` px apart, a Gaussian across: as
+  // bright wherever it falls between pixels, where a hard edge flickers.
+  const nearest = (d: number, every: number) => {
+    const off = d - every * Math.max(1, Math.round(d / every));
     return peak * Math.exp(-((off / soft) ** 2) / 2);
   };
-  const sheet = new Uint8Array(distance.length);
+  // Accents are lines laid over every `ringEvery`th.
+  const line = (d: number) => nearest(d, period) + ringAccent * nearest(d, period * ringEvery);
+  const ease = (t: number) => {
+    const s = Math.max(0, Math.min(1, t));
+    return s * s * (3 - 2 * s);
+  };
+  const start = side * ringStart;
+  const sheet = new Uint8Array(distance.length).fill(128);
   distance.forEach((d, i) => {
-    const strength = ringFar + (ringNear - ringFar) * Math.exp(-d / (side * ringFallRatio));
-    const left = Math.max(0, Math.min(1, 2 * (1 - d / reach)));
-    const ramp = left * left * (3 - 2 * left);
-    const ink = d <= 0 || !ramp ? 0 : line(d) - 0.6 * line(d - 2.5 * soft);
+    if (d <= 0) return;
+    const fall = Math.exp(-Math.max(0, d - start) / (side * ringFallRatio));
+    const strength = (ringFar + (ringNear - ringFar) * fall) * ease(d / start);
+    const ramp = ease(2 * (1 - d / reach));
+    const ink = line(d) - 0.6 * line(d - 2.5 * soft);
     sheet[i] = Math.max(1, Math.min(255, Math.round(128 + strength * ramp * ink)));
   });
   return sheet;
@@ -164,10 +173,22 @@ export function ringsGraph(
   const tone = rgb
     ? "format=gbrap"
     : `lut=c0='clip(round((val-16)*255/219),0,255)',scale=flags=accurate_rnd,format=${base},geq=lum='round(lum(X,Y))':cb='${chroma}':cr='${chroma}'`;
-  const planes = (mode: string, uv: string, opacity: number) =>
-    [mode, rgb ? mode : uv, rgb ? mode : uv]
-      .map((m, c) => `c${c}_mode=${m}:c${c}_opacity=${m === "normal" ? 1 : opacity}`)
-      .join(":");
+  const { ringBlend, ringFloor, ringColour } = MARK;
+  const planes = (...each: [mode: string, opacity: number][]) =>
+    each.map(([mode, opacity], c) => `c${c}_mode=${mode}:c${c}_opacity=${opacity}`).join(":");
+  const light = 1 - ringColour;
+  const tint: [string, number] = rgb ? ["overlay", ringBlend * light] : ["multiply128", ringBlend];
+  // Laid on Y, Cb and Cr, or on G, B and R in the proportions such a shift of Cb
+  // and Cr has there (BT.709). Blue up with red down hardly moves green, which
+  // the eye takes most brightness from.
+  const colour = (ringBlend + ringFloor) * ringColour;
+  const laidOn = (
+    rgb
+      ? [0.15, 1, -0.84].map((shift) => light * ringFloor + shift * colour)
+      : [light * ringFloor, colour, -colour]
+  ).map((by): [string, number] =>
+    by ? [by < 0 ? "grainextract" : "grainmerge", Math.min(1, Math.abs(by))] : ["normal", 1],
+  );
   const laid = [
     // In place: a glass graph goes on after its output.
     graph.replace(
@@ -183,8 +204,10 @@ export function ringsGraph(
         ]
       : [`[2:v]format=gray,${cut},${tone}[rings]`]),
     `[rings]split[tint][floor]`,
-    `[pic][tint]blend=${planes("overlay", "multiply128", MARK.ringBlend)}[tinted]`,
-    `[tinted][floor]blend=${planes("grainmerge", "normal", MARK.ringFloor)},format=${base}[out]`,
+    `[pic][tint]blend=${planes(["overlay", ringBlend * light], tint, tint)}[tinted]`,
+    // Chroma is laid on around the middle, not a quarter of it.
+    ...(ringColour && !rgb ? [`[floor]lut=c0=val:c1=val*4:c2=val*4[hue]`] : []),
+    `[tinted][${ringColour && !rgb ? "hue" : "floor"}]blend=${planes(...laidOn)},format=${base}[out]`,
   ].join(";");
   const corners = stops.map(({ LX, LY }): [number, number] => [x - LX, y - LY]);
   return { graph: laid, sheet: { width, height, x, y, LW, LH, corners } };

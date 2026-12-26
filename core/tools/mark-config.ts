@@ -213,20 +213,30 @@ export const MARK = {
   // gap and the line's softness (sigma) in px on a 1080 frame, scaled up on a
   // larger one. A softness under 0.7 beats with the pixels, as moire. Strength
   // out of 255 at the logo and far from it, and how fast it falls, fraction of
-  // the width and height minimum.
+  // the width and height minimum. Negative strengths draw dark lines, which
+  // leave a darker hole once the logo is removed.
   ringLine: 0.75,
   ringGap: 3.25,
   ringSoft: 0.76,
-  ringNear: 110,
-  ringFar: 30,
-  ringFallRatio: 0.16,
+  ringNear: -130,
+  ringFar: -10.6,
+  ringFallRatio: 0.08,
+  // How much stronger every `ringEvery`th ring is, 0 for none: 1 is twice.
+  ringAccent: 0,
+  ringEvery: 4,
+  // How far out the rings are strongest, fraction of the width and height
+  // minimum: they ease up to there from nothing at the logo. 0 is at the logo.
+  ringStart: 0.02,
   // Share of the frame the rings spread over at most, wherever the logo is:
   // full halfway out, then easing to nothing. The whole frame, unfaded, at 1.
   ringCover: 0.4,
   // How much of that lights and shades the picture in its own colour, and how
   // much is laid on whatever is there: all that shows on black or white.
-  ringBlend: 0.72,
-  ringFloor: 0.2,
+  ringBlend: 0.17,
+  ringFloor: 0.7,
+  // How much of the rings' brightness goes into colour instead: none at 0, all
+  // at 1, where they only turn the picture bluer and more orange.
+  ringColour: 0,
 };
 
 // The clip in equal stays, as many as rotateCadence fits but two at least, so

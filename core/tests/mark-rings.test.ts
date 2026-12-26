@@ -1,8 +1,23 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { MARK } from "../tools/mark-config.js";
 import { distances, drawRings, ringReach, ringsGraph } from "../tools/mark-rings.js";
 
 const VIDEO = { width: 1921, height: 1081, duration: 10 };
 const bounds = { x: 0, y: 0, width: 300, height: 100 };
+
+// Plain light rings, whatever MARK is tuned to.
+const tuned = { ...MARK };
+beforeEach(() => {
+  Object.assign(MARK, {
+    ringLine: 0.75,
+    ringGap: 3.25,
+    ringSoft: 0.76,
+    ringNear: 110,
+    ringFar: 30,
+  });
+  Object.assign(MARK, { ringFallRatio: 0.16, ringAccent: 0, ringStart: 0, ringColour: 0 });
+});
+afterEach(() => void Object.assign(MARK, tuned));
 
 // A pill's sides and middle count, not just its round ends.
 it("measures how far each point is from a pill, all the way round", () => {
@@ -62,6 +77,35 @@ it("draws a line as bright wherever it falls between pixels", () => {
   expect(Math.max(...light) / Math.min(...light)).toBeLessThan(1.15);
 });
 
+describe("ring variations", () => {
+  it("accents every Nth ring, its dark line with it, and no other", () => {
+    // Rings 3, 4 and 5, then the dark line outside each.
+    const at = Float32Array.of(12, 16, 20, 14, 18, 22);
+    const plain = drawRings(at, 1080);
+    Object.assign(MARK, { ringAccent: 1, ringEvery: 4 });
+    const accented = drawRings(at, 1080);
+    expect(accented[1] - 128).toBeGreaterThan(1.8 * (plain[1] - 128));
+    expect(128 - accented[4]).toBeGreaterThan(1.8 * (128 - plain[4]));
+    for (const i of [0, 2, 3, 5]) expect(Math.abs(accented[i] - plain[i])).toBeLessThanOrEqual(1);
+  });
+
+  it("draws dark lines at negative strengths", () => {
+    Object.assign(MARK, { ringNear: -110, ringFar: -30 });
+    expect(drawRings(Float32Array.of(20), 1080)[0]).toBeLessThan(96);
+  });
+
+  it("eases up from the logo to a peak at ringStart, then falls", () => {
+    MARK.ringStart = 0.1;
+    // Lines at 4 px, halfway, the peak at 108 px, and beyond.
+    const sheet = drawRings(Float32Array.of(4, 56, 108, 160, 400), 1080);
+    expect(sheet[0]).toBeLessThan(130);
+    expect(sheet[1]).toBeGreaterThan(sheet[0]);
+    expect(sheet[2]).toBeGreaterThan(sheet[1]);
+    expect(sheet[2]).toBeGreaterThan(sheet[3]);
+    expect(sheet[3]).toBeGreaterThan(sheet[4]);
+  });
+});
+
 describe("ringsGraph", () => {
   const route = ["bottom-right", "top-left"] as const;
 
@@ -81,6 +125,15 @@ describe("ringsGraph", () => {
       }
     },
   );
+
+  it("lays colour-only rings on chroma, or as opposing blue and red, not on brightness", () => {
+    const laid = (base: "yuv420p" | "rgba") =>
+      ringsGraph("[out]", VIDEO, { base, bounds }).graph.split(";").at(-1);
+    expect(laid("yuv420p")).not.toContain("grainextract");
+    MARK.ringColour = 1;
+    expect(laid("yuv420p")).toMatch(/c0_mode=normal.*c1_mode=grainmerge.*c2_mode=grainextract/);
+    expect(laid("rgba")).toMatch(/c1_mode=grainmerge.*c2_mode=grainextract/);
+  });
 
   it("draws a shuffled mark's sheet large enough to follow it", () => {
     const sheet = (place: object) =>
