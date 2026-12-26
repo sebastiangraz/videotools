@@ -12,8 +12,17 @@ type Place = {
   position?: MarkPosition;
   route?: MarkPosition[];
 };
-// What the rings are drawn on, and the logo's box on it.
-type Sheet = { width: number; height: number; x: number; y: number; LW: number; LH: number };
+// What the rings are drawn on, the logo's box on it, and the frame's corner on
+// it at each stop.
+type Sheet = {
+  width: number;
+  height: number;
+  x: number;
+  y: number;
+  LW: number;
+  LH: number;
+  corners: [number, number][];
+};
 
 // Squared distances along one row or column, in place: the lower envelope of a
 // parabola on every point (Felzenszwalb & Huttenlocher), each lowest from
@@ -41,7 +50,10 @@ function sweep(grid: Float32Array, from: number, step: number, n: number) {
 
 // How far each point of the sheet is from the shape, 0 inside it: the logo
 // box's alpha. Edge pixels count by their cover.
-export function distances(shape: Uint8Array, { width, height, x, y, LW }: Sheet): Float32Array {
+export function distances(
+  shape: Uint8Array,
+  { width, height, x, y, LW }: Omit<Sheet, "corners">,
+): Float32Array {
   const grid = new Float32Array(width * height).fill(1e20);
   shape.forEach((alpha, i) => {
     const cover = alpha / 255;
@@ -53,10 +65,29 @@ export function distances(shape: Uint8Array, { width, height, x, y, LW }: Sheet)
   return grid.map(Math.sqrt);
 }
 
+// How far out the rings may go to cover no more than `cover` of the frame at
+// any stop, off every 8th pixel each way.
+export function ringReach(
+  distance: Float32Array,
+  video: { width: number; height: number },
+  { width, corners }: Pick<Sheet, "width" | "corners">,
+  cover = MARK.ringCover,
+): number {
+  if (cover >= 1) return Infinity;
+  const reaches = corners.map(([left, top]) => {
+    const seen: number[] = [];
+    for (let j = top; j < top + video.height; j += 8) {
+      for (let i = left; i < left + video.width; i += 8) seen.push(distance[j * width + i]);
+    }
+    return Float32Array.from(seen).sort()[Math.floor(cover * seen.length)];
+  });
+  return Math.min(...reaches);
+}
+
 // The rings as light and dark around grey (128), for a frame `side` px at its
-// shorter: a thin line every `period` px out from the shape, a fainter dark
+// shorter and out to `reach` px: a thin line every `period` px out from the shape, a fainter dark
 // one along its outside so it shows on white too, both fading outwards.
-export function drawRings(distance: Float32Array, side: number): Uint8Array {
+export function drawRings(distance: Float32Array, side: number, reach = Infinity): Uint8Array {
   const { ringLine, ringGap, ringSoft, ringNear, ringFar, ringFallRatio } = MARK;
   const scale = Math.max(1, side / 1080);
   const soft = ringSoft * scale;
@@ -72,8 +103,10 @@ export function drawRings(distance: Float32Array, side: number): Uint8Array {
   const sheet = new Uint8Array(distance.length);
   distance.forEach((d, i) => {
     const strength = ringFar + (ringNear - ringFar) * Math.exp(-d / (side * ringFallRatio));
-    const ink = d <= 0 ? 0 : line(d) - 0.6 * line(d - 2.5 * soft);
-    sheet[i] = Math.max(1, Math.min(255, Math.round(128 + strength * ink)));
+    const left = Math.max(0, Math.min(1, 2 * (1 - d / reach)));
+    const ramp = left * left * (3 - 2 * left);
+    const ink = d <= 0 || !ramp ? 0 : line(d) - 0.6 * line(d - 2.5 * soft);
+    sheet[i] = Math.max(1, Math.min(255, Math.round(128 + strength * ramp * ink)));
   });
   return sheet;
 }
@@ -91,7 +124,9 @@ export async function writeRings(
   const alpha = `format=rgba,crop=${w}:${h}:${x}:${y},alphaextract,format=gray,scale=${sheet.LW}:${sheet.LH}:flags=area`;
   await ff.runFFmpeg(["-y", "-i", logoPng, "-vf", alpha, "-frames:v", "1", "-f", "rawvideo", raw]);
   const shape = await fs.readFile(raw);
-  const rings = drawRings(distances(shape, sheet), Math.min(video.width, video.height));
+  const distance = distances(shape, sheet);
+  const reach = ringReach(distance, video, sheet);
+  const rings = drawRings(distance, Math.min(video.width, video.height), reach);
   const file = path.join(workDir, "rings.pgm");
   const header = new TextEncoder().encode(`P5 ${sheet.width} ${sheet.height} 255\n`);
   const image = new Uint8Array(header.length + rings.length);
@@ -150,5 +185,6 @@ export function ringsGraph(
     `[pic][tint]blend=${planes("overlay", "multiply128", MARK.ringBlend)}[tinted]`,
     `[tinted][floor]blend=${planes("grainmerge", "normal", MARK.ringFloor)},format=${base}[out]`,
   ].join(";");
-  return { graph: laid, sheet: { width, height, x, y, LW, LH } };
+  const corners = stops.map(({ LX, LY }): [number, number] => [x - LX, y - LY]);
+  return { graph: laid, sheet: { width, height, x, y, LW, LH, corners } };
 }

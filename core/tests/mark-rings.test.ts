@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { distances, drawRings, ringsGraph } from "../tools/mark-rings.js";
+import { distances, drawRings, ringReach, ringsGraph } from "../tools/mark-rings.js";
 
 const VIDEO = { width: 1921, height: 1081, duration: 10 };
 const bounds = { x: 0, y: 0, width: 300, height: 100 };
@@ -38,6 +38,20 @@ it("leaves the shape clear and draws lines a period apart, fading but reaching f
   expect(sheet[1]).toBeGreaterThan(sheet[3]);
   expect(sheet[3]).toBeGreaterThan(sheet[4]);
   expect(sheet[4]).toBeGreaterThan(130);
+});
+
+it("covers no more than its share of the frame, wherever the logo stands", () => {
+  const video = { width: 320, height: 200 };
+  const shape = new Uint8Array(400).fill(255);
+  const covered = (x: number, y: number) => {
+    const grid = distances(shape, { ...video, x, y, LW: 20, LH: 20 });
+    const reach = ringReach(grid, video, { width: 320, corners: [[0, 0]] }, 0.4);
+    const rings = drawRings(grid, 1080, reach);
+    grid.forEach((d, i) => d >= reach && expect(rings[i]).toBe(128));
+    return grid.filter((d) => d < reach).length / grid.length;
+  };
+  expect(covered(290, 170)).toBeCloseTo(0.4, 1);
+  expect(covered(150, 90)).toBeCloseTo(0.4, 1);
 });
 
 it("draws a line as bright wherever it falls between pixels", () => {

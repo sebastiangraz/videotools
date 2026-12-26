@@ -20,6 +20,10 @@ import { CONCURRENCY, pool } from "./mark.mjs";
 // What each changes in MARK.
 export const RING_SETTINGS = {
   current: {},
+  // Over the whole frame, as before ringCover.
+  whole: { ringCover: 1 },
+  // The next and `near` together: thick enough for LaMa-2x, strong where it looks.
+  "wide-near": { ringLine: 1.6, ringSoft: 1.5, ringGap: 8.4, ringNear: 140, ringFar: 15 },
   // Lines over 3 px, which a median filter of 5 (LaMa-2x's) can't outvote.
   wide: { ringLine: 1.6, ringSoft: 1.5, ringGap: 8.4 },
   "wide-faint": { ringLine: 1.6, ringSoft: 1.5, ringGap: 8.4, ringNear: 70, ringFar: 18 },
@@ -50,13 +54,14 @@ const root = path.join(import.meta.dirname, "..", "..");
 const removalDir = path.join(root, "client", "src", "pages", "Mark", "removal");
 const modelsDir = path.join(root, ".smoke", "removal");
 
-const COLUMNS = ["visible", "lama", "lama-2x", "migan", "smoothed"];
+const COLUMNS = ["visible", "covered", "lama", "lama-2x", "migan", "smoothed"];
 const LEGEND = `Mean colour difference, 1 about the least one sees.
 visible   the rings, outside the box: marked with them against marked without
+covered   % of the frame where they show, over 0.5 with their gaps averaged in
 lama, lama-2x, migan   inside the box once removed, against the unmarked frame
 smoothed  outside the box after LaMa-2x's median filter, against the unmarked frame
 off is the mark without rings. The other rows are what the rings add to it
-(visible as is), with how many frames they made worse.
+(visible and covered as is), with how many frames they made worse.
 Wanted: low visible, high rest. Check the sheets: unmarked, marked, then each remover.`;
 
 export async function ringScores({ ff, assets, outDir, parts, say, progress }) {
@@ -118,7 +123,8 @@ export async function ringScores({ ff, assets, outDir, parts, say, progress }) {
         name,
         COLUMNS.map((key) => {
           const values = byName[name].map((s) => s[key]);
-          if (name === "off" || key === "visible") return mean(values).toFixed(2);
+          if (name === "off" || key === "visible" || key === "covered")
+            return mean(values).toFixed(2);
           const added = values.map((value, i) => value - off[i][key]);
           const worse = added.filter((value) => value > 0).length;
           const total = mean(added);

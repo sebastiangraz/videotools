@@ -18,6 +18,7 @@ MODELS = ["lama", "lama-2x", "migan"]
 FILLS = lama.FOLDER / "fills"
 # Blur of lightness and of colour, sigma in px on a 1080 frame.
 EYE = (0.8, 2.0)
+SHOWS = 0.5  # colour difference, averaged over lines and gaps, that counts as covered
 TILE = 300  # px, a sheet's tiles
 
 
@@ -71,8 +72,12 @@ def main():
         inside[y0 : y0 + box[3], x0 : x0 + box[2]] = True
         cleaned = {model: removed(marked, box, model) for model in MODELS}
         left = {model: difference(frame, unmarked) for model, frame in cleaned.items()}
+        rings = difference(marked, plain)
+        # The lines and their gaps as one.
+        around = cv2.GaussianBlur(rings, (0, 0), 6 * min(H, W) / 1080)
         scores = {
-            "visible": difference(marked, plain)[~inside].mean(),
+            "visible": rings[~inside].mean(),
+            "covered": 100 * (around > SHOWS)[~inside].mean(),
             **{model: left[model][inside].mean() for model in MODELS},
             "smoothed": left["lama-2x"][~inside].mean(),
         }

@@ -209,7 +209,7 @@ export const MARK = {
   // Rotation fade in and fade out seconds, each.
   fadeSeconds: 0.25,
 
-  // Fortify's rings, the logo's outline repeated over the whole frame: line,
+  // Fortify's rings, the logo's outline repeated around it: line,
   // gap and the line's softness (sigma) in px on a 1080 frame, scaled up on a
   // larger one. A softness under 0.7 beats with the pixels, as moire. Strength
   // out of 255 at the logo and far from it, and how fast it falls, fraction of
@@ -220,6 +220,9 @@ export const MARK = {
   ringNear: 110,
   ringFar: 30,
   ringFallRatio: 0.16,
+  // Share of the frame the rings spread over at most, wherever the logo is:
+  // full halfway out, then easing to nothing. The whole frame, unfaded, at 1.
+  ringCover: 0.4,
   // How much of that lights and shades the picture in its own colour, and how
   // much is laid on whatever is there: all that shows on black or white.
   ringBlend: 0.6,
@@ -231,10 +234,7 @@ export const MARK = {
 // whole µs rounded half up to 1/100 s, so a browser's finer measure of the
 // clip counts the same.
 export const markStays = (duration: number) =>
-  Math.max(
-    2,
-    Math.floor((Math.round(duration * 1e6) + 5e3) / (1e6 * MARK.rotateCadence)),
-  );
+  Math.max(2, Math.floor((Math.round(duration * 1e6) + 5e3) / (1e6 * MARK.rotateCadence)));
 
 export const MARK_SIZES = {
   small: { scale: 0.5, gap: 1.2, rim: 0.66 },
@@ -300,18 +300,11 @@ export const shuffleRoute = (start: MarkPosition): MarkPosition[] => {
     route.push(next);
   }
   const end = route.length - 1;
-  if (route[end] === start)
-    [route[end - 1], route[end]] = [route[end], route[end - 1]];
+  if (route[end] === start) [route[end - 1], route[end]] = [route[end], route[end - 1]];
   return route;
 };
 
-export const MARK_STYLES = [
-  "plain",
-  "glass",
-  "blur",
-  "deboss",
-  "metal",
-] as const;
+export const MARK_STYLES = ["plain", "glass", "blur", "deboss", "metal"] as const;
 export type MarkStyle = (typeof MARK_STYLES)[number];
 export const isMarkStyle = (value: unknown): value is MarkStyle =>
   MARK_STYLES.includes(value as MarkStyle);
