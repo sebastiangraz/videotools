@@ -15,10 +15,13 @@ use of a model downloads it to `.smoke/removal/`.
 - `lama.py` fills the box in a 512px window at full resolution. With LaMa that
   matched logoremover.ai's results on the same clips (2026-12-25) far better
   than a wider, scaled down window.
+- `score.py` scores Fortify settings for `bun run smoke <name> rings`
+  (`scripts/smoke/rings.mjs`), keeping every fill in `.smoke/removal/fills/`.
 
 Each frame is filled on its own, and the box is always the logo's plus 1.5% of
 the frame's short side, so brushed masks and removers that borrow from other
 frames are not covered.
 
 To take it out: delete this folder and every line that mentions `remov` in
-`client/vite.config.ts`, `Mark.tsx` and `useMarkPreview.ts`.
+`client/vite.config.ts`, `Mark.tsx` and `useMarkPreview.ts`, and the `rings`
+suite in `scripts/smoke/`.

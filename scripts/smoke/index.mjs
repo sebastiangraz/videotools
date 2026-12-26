@@ -17,10 +17,11 @@ import { progressBar } from "../../core/helpers.ts";
 import { requireFfmpeg } from "../ffmpeg-check.mjs";
 import { lightGrid, MARK_GRIDS, markGrid } from "./mark.mjs";
 import { encodeLoss } from "./quality.mjs";
+import { RING_SETTINGS, ringScores } from "./rings.mjs";
 
-const SUITES = { mark: markGrid, light: lightGrid, quality: encodeLoss };
+const SUITES = { mark: markGrid, light: lightGrid, quality: encodeLoss, rings: ringScores };
 // Subfolders a suite can run on their own.
-const PARTS = { mark: MARK_GRIDS };
+const PARTS = { mark: MARK_GRIDS, rings: Object.keys(RING_SETTINGS) };
 
 const root = path.join(import.meta.dirname, "..", "..");
 const assetsDir = path.join(root, "scripts", "smoke", "assets");
