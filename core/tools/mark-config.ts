@@ -216,7 +216,7 @@ export const MARK = {
   // the width and height minimum.
   ringLine: 0.75,
   ringGap: 3.25,
-  ringSoft: 0.7,
+  ringSoft: 0.76,
   ringNear: 110,
   ringFar: 30,
   ringFallRatio: 0.16,
@@ -225,12 +225,12 @@ export const MARK = {
   ringCover: 0.4,
   // How much of that lights and shades the picture in its own colour, and how
   // much is laid on whatever is there: all that shows on black or white.
-  ringBlend: 0.6,
+  ringBlend: 0.72,
   ringFloor: 0.2,
   // Noise travelling along the rings: how much it strengthens and weakens them,
   // from plain rings at 0 to between gone and double at 1, a grain's length in
   // px and its speed in px a second, both on a 1080 frame, scaled up like lines.
-  ringNoise: 0.4,
+  ringNoise: 0.0,
   ringGrain: 3,
   ringSpeed: 48,
 };
