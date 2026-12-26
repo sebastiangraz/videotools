@@ -231,7 +231,10 @@ export const MARK = {
 // whole µs rounded half up to 1/100 s, so a browser's finer measure of the
 // clip counts the same.
 export const markStays = (duration: number) =>
-  Math.max(2, Math.floor((Math.round(duration * 1e6) + 5e3) / (1e6 * MARK.rotateCadence)));
+  Math.max(
+    2,
+    Math.floor((Math.round(duration * 1e6) + 5e3) / (1e6 * MARK.rotateCadence)),
+  );
 
 export const MARK_SIZES = {
   small: { scale: 0.5, gap: 1.2, rim: 0.66 },
@@ -297,11 +300,18 @@ export const shuffleRoute = (start: MarkPosition): MarkPosition[] => {
     route.push(next);
   }
   const end = route.length - 1;
-  if (route[end] === start) [route[end - 1], route[end]] = [route[end], route[end - 1]];
+  if (route[end] === start)
+    [route[end - 1], route[end]] = [route[end], route[end - 1]];
   return route;
 };
 
-export const MARK_STYLES = ["plain", "glass", "blur", "deboss", "metal"] as const;
+export const MARK_STYLES = [
+  "plain",
+  "glass",
+  "blur",
+  "deboss",
+  "metal",
+] as const;
 export type MarkStyle = (typeof MARK_STYLES)[number];
 export const isMarkStyle = (value: unknown): value is MarkStyle =>
   MARK_STYLES.includes(value as MarkStyle);
