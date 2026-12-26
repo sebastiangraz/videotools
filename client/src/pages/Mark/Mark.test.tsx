@@ -413,6 +413,7 @@ describe("Mark", () => {
       size: "small",
       position: "bottom-right",
       route: expect.any(Array),
+      fortify: false,
       quality: 100,
       tuning: null,
     });
@@ -448,6 +449,29 @@ describe("Mark", () => {
     await user.click(markButton());
     const { options } = await engineRun();
     expect(options).toMatchObject({ size: 50 });
+  });
+
+  it("fortifies the preview, the export and the command once switched on", async () => {
+    const user = userEvent.setup();
+    stubVideo();
+    stubEngine();
+
+    await renderApp("/mark");
+    await showCommandLine(user);
+    await pickSource(user, file("clip.mp4", "video/mp4"));
+    await pickLogo(user);
+    await waitFor(() => expect(previewed()).toMatchObject({ fortify: false }));
+    await user.click(screen.getByRole("switch", { name: /fortify/i }));
+    await waitFor(() =>
+      expect(previewed(vi.mocked(runEngine).mock.calls.length - 1)).toMatchObject({
+        fortify: true,
+      }),
+    );
+    expect(screen.getByText(/--style glass --fortify --quality 100$/)).toBeInTheDocument();
+
+    await user.click(markButton());
+    const { options } = await engineRun();
+    expect(options).toMatchObject({ fortify: true });
   });
 
   it("names a verbose download after the watermark too, leaving out an unshuffled route", async () => {

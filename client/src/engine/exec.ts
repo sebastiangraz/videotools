@@ -47,7 +47,11 @@ export const ROOT = "/work";
 // run's filters hold.
 export const HEAP = 0.85 * 4 * 2 ** 30;
 
-type Node = { mode: number; contents: Uint8Array<ArrayBuffer> | null; usedBytes: number };
+type Node = {
+  mode: number;
+  contents: Int8Array<ArrayBuffer> | Uint8Array<ArrayBuffer> | null;
+  usedBytes: number;
+};
 type Instance = {
   FS: {
     mkdirTree(dir: string): void;
@@ -128,7 +132,9 @@ function takeBack(FS: Instance["FS"], lent: Map<string, Uint8Array>, dir = ROOT)
       continue;
     }
     if (node.contents !== lent.get(entry)) {
-      files.set(entry, node.contents?.subarray(0, node.usedBytes) ?? new Uint8Array());
+      // The glue keeps a file written in one go as signed bytes.
+      const { buffer, byteOffset } = node.contents ?? new Uint8Array();
+      files.set(entry, new Uint8Array(buffer, byteOffset, node.usedBytes));
     }
     lent.delete(entry);
   }

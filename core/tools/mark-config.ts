@@ -208,6 +208,35 @@ export const MARK = {
   rotateCadence: 2,
   // Rotation fade in and fade out seconds, each.
   fadeSeconds: 0.25,
+
+  // Fortify's rings, the logo's outline repeated around it: line,
+  // gap and the line's softness (sigma) in px on a 1080 frame, scaled up on a
+  // larger one. A softness under 0.7 beats with the pixels, as moire. Strength
+  // out of 255 at the logo and far from it, and how fast it falls, fraction of
+  // the width and height minimum. Negative strengths draw dark lines, which
+  // leave a darker hole once the logo is removed.
+  ringLine: 0.75,
+  ringGap: 3.25,
+  ringSoft: 0.76,
+  ringNear: -130,
+  ringFar: -10.6,
+  ringFallRatio: 0.08,
+  // How much stronger every `ringEvery`th ring is, 0 for none: 1 is twice.
+  ringAccent: 0,
+  ringEvery: 4,
+  // How far out the rings are strongest, fraction of the width and height
+  // minimum: they ease up to there from nothing at the logo. 0 is at the logo.
+  ringStart: 0.02,
+  // Share of the frame the rings spread over at most, wherever the logo is:
+  // full halfway out, then easing to nothing. The whole frame, unfaded, at 1.
+  ringCover: 0.4,
+  // How much of that lights and shades the picture in its own colour, and how
+  // much is laid on whatever is there: all that shows on black or white.
+  ringBlend: 0.17,
+  ringFloor: 0.7,
+  // How much of the rings' brightness goes into colour instead: none at 0, all
+  // at 1, where they only turn the picture bluer and more orange.
+  ringColour: 0,
 };
 
 // The clip in equal stays, as many as rotateCadence fits but two at least, so
@@ -215,7 +244,10 @@ export const MARK = {
 // whole µs rounded half up to 1/100 s, so a browser's finer measure of the
 // clip counts the same.
 export const markStays = (duration: number) =>
-  Math.max(2, Math.floor((Math.round(duration * 1e6) + 5e3) / (1e6 * MARK.rotateCadence)));
+  Math.max(
+    2,
+    Math.floor((Math.round(duration * 1e6) + 5e3) / (1e6 * MARK.rotateCadence)),
+  );
 
 export const MARK_SIZES = {
   small: { scale: 0.5, gap: 1.2, rim: 0.66 },
@@ -243,7 +275,11 @@ export function markSizeSpec(size: MarkSize | number) {
   if (above < 1) return { ...stops.at(above)!, scale };
   const [a, b] = stops.slice(above - 1);
   const t = (scale - a.scale) / (b.scale - a.scale);
-  return { scale, gap: a.gap * (1 - t) + b.gap * t, rim: a.rim * (1 - t) + b.rim * t };
+  return {
+    scale,
+    gap: a.gap * (1 - t) + b.gap * t,
+    rim: a.rim * (1 - t) + b.rim * t,
+  };
 }
 
 // Where along the frame's width and height the logo sits, 0 to 1.
@@ -277,11 +313,18 @@ export const shuffleRoute = (start: MarkPosition): MarkPosition[] => {
     route.push(next);
   }
   const end = route.length - 1;
-  if (route[end] === start) [route[end - 1], route[end]] = [route[end], route[end - 1]];
+  if (route[end] === start)
+    [route[end - 1], route[end]] = [route[end], route[end - 1]];
   return route;
 };
 
-export const MARK_STYLES = ["plain", "glass", "blur", "deboss", "metal"] as const;
+export const MARK_STYLES = [
+  "plain",
+  "glass",
+  "blur",
+  "deboss",
+  "metal",
+] as const;
 export type MarkStyle = (typeof MARK_STYLES)[number];
 export const isMarkStyle = (value: unknown): value is MarkStyle =>
   MARK_STYLES.includes(value as MarkStyle);

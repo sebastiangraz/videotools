@@ -138,6 +138,7 @@ describe.concurrent("videotools", () => {
       size: ["small", "medium", "large", 1, 50, 100][n % 6],
       style: MARK_STYLES[(n + 1) % MARK_STYLES.length],
       shuffle: n % 2 === 0,
+      fortify: n % 3 === 0,
       // The knob's ends and between
       quality: Math.round((n / (POSITIONS.length - 1)) * 100),
     })),

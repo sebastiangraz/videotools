@@ -31,10 +31,13 @@ export const scrubTimes = (duration: number): number[] => {
   return Array.from({ length: count }, (_, i) => (duration * i) / count);
 };
 
-const grabFrame = ({ image, width, height }: Frame) =>
+// The simulated removal needs what a remover gets: the rings at their real size.
+const REMOVAL_MAX_WIDTH = 1920;
+
+const grabFrame = ({ image, width, height }: Frame, maxWidth: number) =>
   new Promise<Blob | null>((resolve) => {
     if (!width || !height) return resolve(null);
-    const scale = Math.min(1, PREVIEW_MAX_WIDTH / width);
+    const scale = Math.min(1, maxWidth / width);
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(width * scale);
     canvas.height = Math.round(height * scale);
@@ -57,8 +60,13 @@ export function useMarkPreview(
   route: MarkPosition[] | null,
   view: MarkView,
   tuning: MarkTuning,
+  fortify: boolean,
+  removal: boolean,
 ) {
+  const maxWidth = removal ? REMOVAL_MAX_WIDTH : PREVIEW_MAX_WIDTH;
   const [frameBlobs, setFrameBlobs] = useState<Blob[]>([]);
+  // The width limit the frames were grabbed at: a new one waits for new frames.
+  const [grabbedAt, setGrabbedAt] = useState(maxWidth);
   const [duration, setDuration] = useState(0);
   const [previewUrls, setPreviewUrls] = useState<string[]>([]);
   const [scrubIndex, setScrubIndex] = useState(0);
@@ -92,7 +100,7 @@ export function useMarkPreview(
   // New whenever an input changes: loading until a round for it settles.
   const request = useMemo(
     () =>
-      frameBlobs.length > 0 && watermark
+      frameBlobs.length > 0 && grabbedAt === maxWidth && watermark
         ? {
             frames: frameBlobs.map((image, n) => ({
               image,
@@ -103,9 +111,23 @@ export function useMarkPreview(
             size,
             view,
             tuning,
+            fortify,
           }
         : null,
-    [frameBlobs, watermark, styleMode, size, position, route, stays, view, tuning],
+    [
+      frameBlobs,
+      grabbedAt,
+      maxWidth,
+      watermark,
+      styleMode,
+      size,
+      position,
+      route,
+      stays,
+      view,
+      tuning,
+      fortify,
+    ],
   );
 
   useEffect(() => () => previewUrls.forEach((url) => URL.revokeObjectURL(url)), [previewUrls]);
@@ -157,13 +179,14 @@ export function useMarkPreview(
       const blobs: Blob[] = [];
       for (const second of scrubTimes(duration)) {
         const frame = await frames.frameAt(second);
-        const blob = await grabFrame(frame);
+        const blob = await grabFrame(frame, maxWidth);
         frame.close();
         if (cancelled) return;
         if (blob) blobs.push(blob);
       }
       if (blobs.length === 0) throw new Error("No frame to grab");
       setFrameBlobs(blobs);
+      setGrabbedAt(maxWidth);
       setDuration(duration);
     })()
       .catch(() => {
@@ -173,7 +196,7 @@ export function useMarkPreview(
     return () => {
       cancelled = true;
     };
-  }, [source]);
+  }, [source, maxWidth]);
 
   // Only for the current inputs; a round for new ones clears it. The engine
   // is the first to read the watermark, so this is where a bad one shows.
@@ -184,6 +207,8 @@ export function useMarkPreview(
   const shownRender = previewUrls[scrubIndex] ? scrubIndex : previewUrls.findIndex(Boolean);
 
   return {
+    // For the simulated removal.
+    request,
     frameCount: frameBlobs.length,
     duration,
     previewUrls,

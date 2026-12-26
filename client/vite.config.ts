@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import type { Connect, Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
+import { removal } from "./src/pages/Mark/removal/plugin.js";
 
 // The engine's threads share memory, which needs cross-origin isolation. Set
 // ahead of everything, as server.headers skips 304s and WebKit then refuses
@@ -20,7 +21,7 @@ const isolated: Plugin = {
 const engine = (file: string) => fileURLToPath(new URL(`src/engine/${file}`, import.meta.url));
 
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), isolated],
+  plugins: [react(), isolated, removal],
   // Aliases live in tsconfig.json paths; these two let the tools (core/)
   // run in the engine worker, and stay out of tests, which run them on Node.
   resolve: {

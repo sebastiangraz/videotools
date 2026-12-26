@@ -98,6 +98,7 @@ npx @videotools/cli MARK <img.png|folder|glob> … --logo logo.svg
 --size <size>               small|medium|large or from 1 to 100: small is 10, medium is 20, large is 40 (default: medium)
 --style <style>             plain|glass|blur|deboss|metal (default: glass)
 --shuffle                   randomly shuffle the --position value over time
+--fortify                   repeat the logo's outline over the picture, to hinder watermark removers
 --quality <n>               from 0 to 100 (default: 100)
 --out <dir>                 Override the default output directory (default: .)
 --verbose-names             Append settings to the file name
