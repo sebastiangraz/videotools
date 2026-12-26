@@ -84,15 +84,17 @@ export function ringReach(
   return Math.min(...reaches);
 }
 
+// Whole pixels, so a straight side's lines all fall on them alike.
+const ringPeriod = (scale: number) => Math.round((MARK.ringLine + MARK.ringGap) * scale);
+
 // The rings as light and dark around grey (128), for a frame `side` px at its
 // shorter and out to `reach` px: a thin line every `period` px out from the shape, a fainter dark
 // one along its outside so it shows on white too, both fading outwards.
 export function drawRings(distance: Float32Array, side: number, reach = Infinity): Uint8Array {
-  const { ringLine, ringGap, ringSoft, ringNear, ringFar, ringFallRatio } = MARK;
+  const { ringLine, ringSoft, ringNear, ringFar, ringFallRatio } = MARK;
   const scale = Math.max(1, side / 1080);
   const soft = ringSoft * scale;
-  // Whole pixels, so a straight side's lines all fall on them alike.
-  const period = Math.round((ringLine + ringGap) * scale);
+  const period = ringPeriod(scale);
   const peak = ringLine / (ringSoft * Math.sqrt(2 * Math.PI));
   // The line nearest `d`, a Gaussian across: as bright wherever it falls
   // between pixels, where a hard edge flickers.
@@ -111,7 +113,108 @@ export function drawRings(distance: Float32Array, side: number, reach = Infinity
   return sheet;
 }
 
-// Draws the logo's rings over the sheet, as an image for ringsGraph.
+// The strip the rings are looked up in: a row every 1/ROWS px out from the
+// shape, LOOP px along a ring, both on a 1080 frame. Drawn twice over
+// side by side, so a LOOP-wide window slides along it without a seam.
+const ROWS = 4;
+const LOOP = 256;
+
+// The same grain every time: -1 to 1.
+const grain = (ring: number, cell: number) => {
+  let n = Math.imul(ring, 0x9e3779b1) ^ Math.imul(cell + 1, 0x85ebca6b);
+  n = Math.imul(n ^ (n >>> 15), 0x2c1b3c6d);
+  n = Math.imul(n ^ (n >>> 13), 0x297a2d39);
+  return ((n ^ (n >>> 16)) >>> 0) / 2 ** 31 - 1;
+};
+
+// The ring a distance belongs to, its light and dark lines both.
+const ringAt = (d: number, scale: number) =>
+  Math.max(1, Math.round((d - 1.25 * MARK.ringSoft * scale) / ringPeriod(scale)));
+
+// The rings unrolled out to `reach` px, noise along each.
+export function ringStrip(side: number, reach: number): { rows: number; strip: Uint8Array } {
+  const scale = Math.max(1, side / 1080);
+  const rows = Math.ceil((reach / scale) * ROWS) + 1;
+  const out = Float32Array.from({ length: rows }, (_, row) => (row * scale) / ROWS);
+  const cells = Math.max(1, Math.round(LOOP / MARK.ringGrain));
+  const strip = new Uint8Array(rows * 2 * LOOP);
+  drawRings(out, side, reach).forEach((tone, row) => {
+    const ring = ringAt(out[row], scale);
+    for (let i = 0; i < LOOP; i++) {
+      const at = (i * cells) / LOOP;
+      const cell = Math.floor(at);
+      const t = (at - cell) ** 2 * (3 - 2 * (at - cell));
+      const noise = grain(ring, cell) * (1 - t) + grain(ring, (cell + 1) % cells) * t;
+      const inked = 128 + (tone - 128) * (1 + MARK.ringNoise * noise);
+      const pixel = Math.max(1, Math.min(255, Math.round(inked)));
+      strip[row * 2 * LOOP + i] = strip[row * 2 * LOOP + LOOP + i] = pixel;
+    }
+  });
+  return { rows, strip };
+}
+
+// Where each point of the sheet is on the strip. Along a ring it goes by the
+// way round the logo's box, in whole loops so the ring closes.
+export function ringMaps(
+  distance: Float32Array,
+  side: number,
+  rows: number,
+  { width, x, y, LW, LH }: Omit<Sheet, "corners" | "height">,
+): [Uint16Array, Uint16Array] {
+  const scale = Math.max(1, side / 1080);
+  const around = (d: number) => 2 * (LW + LH) + 2 * Math.PI * d;
+  const along = new Uint16Array(distance.length);
+  const out = new Uint16Array(distance.length);
+  distance.forEach((d, i) => {
+    out[i] = Math.min(rows - 1, Math.round((d / scale) * ROWS));
+    // From the box's middle, then the nearest point on its edge (inside it,
+    // the one straight out from the middle) and the way from there.
+    const [px, py] = [(i % width) + 0.5 - x - LW / 2, Math.floor(i / width) + 0.5 - y - LH / 2];
+    const [sx, sy] = [(2 * Math.abs(px)) / LW, (2 * Math.abs(py)) / LH];
+    const inside = Math.max(sx, sy, 1e-6);
+    const [qx, qy] =
+      inside < 1
+        ? [px / inside, py / inside]
+        : [Math.max(-LW / 2, Math.min(LW / 2, px)), Math.max(-LH / 2, Math.min(LH / 2, py))];
+    const [ex, ey] =
+      inside < 1 ? (sx > sy ? [Math.sign(px), 0] : [0, Math.sign(py)]) : [px - qx, py - qy];
+    const off = inside < 1 ? 0 : Math.hypot(ex, ey);
+    // Clockwise from the top left corner.
+    const edge =
+      ey < 0 && ex >= 0
+        ? LW / 2 + qx
+        : ex > 0
+          ? LW + LH / 2 + qy
+          : ey > 0
+            ? LW * 1.5 + LH - qx
+            : 2 * LW + LH * 1.5 - qy;
+    const turn = (Math.atan2(ex, -ey) + 2 * Math.PI) % (2 * Math.PI);
+    const loops = Math.max(
+      1,
+      Math.round(around(ringAt(d, scale) * ringPeriod(scale)) / (LOOP * scale)),
+    );
+    along[i] = Math.floor(((edge + turn * off) / around(off)) * loops * LOOP) % LOOP;
+  });
+  return [along, out];
+}
+
+async function writePgm(file: string, width: number, pixels: Uint8Array | Uint16Array) {
+  const deep = pixels instanceof Uint16Array;
+  const header = new TextEncoder().encode(
+    `P5 ${width} ${pixels.length / width} ${deep ? 65535 : 255}\n`,
+  );
+  const image = new Uint8Array(header.length + pixels.byteLength);
+  image.set(header);
+  if (deep) {
+    const view = new DataView(image.buffer, header.length);
+    pixels.forEach((value, i) => view.setUint16(2 * i, value));
+  } else image.set(pixels, header.length);
+  await fs.writeFile(file, image);
+  return file;
+}
+
+// Draws the logo's rings for ringsGraph, as its inputs: the strip, and the
+// sheet's two maps into it.
 export async function writeRings(
   ff: FFmpeg,
   workDir: string,
@@ -119,33 +222,33 @@ export async function writeRings(
   video: Video,
   { width: w, height: h, x, y }: Bounds,
   sheet: Sheet,
-): Promise<string> {
+): Promise<string[]> {
   const raw = path.join(workDir, "shape.raw");
   const alpha = `format=rgba,crop=${w}:${h}:${x}:${y},alphaextract,format=gray,scale=${sheet.LW}:${sheet.LH}:flags=area`;
   await ff.runFFmpeg(["-y", "-i", logoPng, "-vf", alpha, "-frames:v", "1", "-f", "rawvideo", raw]);
   const shape = await fs.readFile(raw);
   const distance = distances(shape, sheet);
   const reach = ringReach(distance, video, sheet);
-  const rings = drawRings(distance, Math.min(video.width, video.height), reach);
-  const file = path.join(workDir, "rings.pgm");
-  const header = new TextEncoder().encode(`P5 ${sheet.width} ${sheet.height} 255\n`);
-  const image = new Uint8Array(header.length + rings.length);
-  image.set(header);
-  image.set(rings, header.length);
-  await fs.writeFile(file, image);
-  return file;
+  const side = Math.min(video.width, video.height);
+  const { rows, strip } = ringStrip(side, Math.min(reach, Math.hypot(sheet.width, sheet.height)));
+  const [along, out] = ringMaps(distance, side, rows, sheet);
+  return [
+    await writePgm(path.join(workDir, "rings.pgm"), 2 * LOOP, strip),
+    await writePgm(path.join(workDir, "along.pgm"), sheet.width, along),
+    await writePgm(path.join(workDir, "out.pgm"), sheet.width, out),
+  ];
 }
 
-// Appended to a finished mark graph: input [2], the rings, lighting and shading
-// the picture in its own colours. Still, but for following the mark:
-// their sheet is the frame, and for a shuffled mark as much more as slides it
-// under every stop.
+// Appended to a finished mark graph: the rings, off writeRings's images at
+// [2] to [4], lighting and shading the picture in its own colours. Their sheet
+// is the frame, and for a shuffled mark as much more as slides it under every
+// stop.
 export function ringsGraph(
   graph: string,
   video: Video,
   { base, bounds, ...place }: Place & { base: "yuv420p" | "yuv444p10le" | "yuva444p10le" | "rgba" },
 ): { graph: string; sheet: Sheet } {
-  const { layout, stops, rotating, at } = markPath(video, bounds, place);
+  const { layout, stops, at } = markPath(video, bounds, place);
   const { LW, LH } = layout;
   const [xs, ys] = [stops.map(({ LX }) => LX), stops.map(({ LY }) => LY)];
   const [x, y] = [Math.max(...xs), Math.max(...ys)];
@@ -157,30 +260,26 @@ export function ringsGraph(
   const cut = `crop=${W}:${H}:${at(({ LX }) => x - LX)}:${at(({ LY }) => y - LY)}:exact=1`;
   // The rings in every plane: overlay scales a tone by ring/128, up to the
   // middle, and multiply128 chroma by ring/32, so a quarter does the same.
-  // Filled in once the sheet has the picture's matrix, whose conversion would
-  // otherwise take them for colours.
-  const chroma = `lum(X/SW+(1/SW-1)/2,Y/SH+(1/SH-1)/2)/4`;
+  // Filled in once the strip has the picture's matrix, whose conversion would
+  // otherwise take them for colours, and at 4:4:4, all remap takes.
+  const full = rgb ? "gbrap" : base === "yuv420p" ? "yuv444p" : base;
   const tone = rgb
     ? "format=gbrap"
-    : `lut=c0='clip(round((val-16)*255/219),0,255)',format=${base},geq=lum='lum(X,Y)':cb='${chroma}':cr='${chroma}'`;
+    : `lut=c0='clip(round((val-16)*255/219),0,255)',format=${full},geq=lum='lum(X,Y)':cb='lum(X,Y)/4':cr='lum(X,Y)/4'`;
   const planes = (mode: string, uv: string, opacity: number) =>
     [mode, rgb ? mode : uv, rgb ? mode : uv]
       .map((m, c) => `c${c}_mode=${m}:c${c}_opacity=${m === "normal" ? 1 : opacity}`)
       .join(":");
   const laid = [
     // In place: a glass graph goes on after its output.
-    graph.replace(
-      "[out]",
-      `${rgb ? ",format=gbrap" : ""}${rotating ? ",split[pic][beat]" : "[pic]"}`,
-    ),
-    // Following a moving mark takes a sheet per frame, timed by the picture.
-    ...(rotating
-      ? [
-          `[beat]scale=${width}:${height}:flags=neighbor,format=${rgb ? "gbrap" : base}[time]`,
-          `[2:v]format=gray,${tone}[sheet]`,
-          `[time][sheet]blend=all_mode=normal:all_opacity=0,${cut}[rings]`,
-        ]
-      : [`[2:v]format=gray,${cut},${tone}[rings]`]),
+    graph.replace("[out]", `${rgb ? ",format=gbrap" : ""},split[pic][beat]`),
+    // The noise moves as a window sliding along the strip, timed by the picture.
+    `[2:v]format=gray,${tone},split[strip][size]`,
+    `[beat][size]scale=rw:rh:flags=neighbor,format=${full}[time]`,
+    `[time][strip]blend=all_mode=normal:all_opacity=0,crop=${LOOP}:ih:'mod(t*${MARK.ringSpeed},${LOOP})':0[window]`,
+    `[3:v]format=gray16le[along]`,
+    `[4:v]format=gray16le[far]`,
+    `[window][along][far]remap,${cut}${full === base ? "" : `,scale=flags=area,format=${base}`}[rings]`,
     `[rings]split[tint][floor]`,
     `[pic][tint]blend=${planes("overlay", "multiply128", MARK.ringBlend)}[tinted]`,
     `[tinted][floor]blend=${planes("grainmerge", "normal", MARK.ringFloor)},format=${base}[out]`,

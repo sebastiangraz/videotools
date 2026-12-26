@@ -215,7 +215,7 @@ export const MARK = {
   // out of 255 at the logo and far from it, and how fast it falls, fraction of
   // the width and height minimum.
   ringLine: 0.75,
-  ringGap: 4.25,
+  ringGap: 3.25,
   ringSoft: 0.7,
   ringNear: 110,
   ringFar: 30,
@@ -227,6 +227,12 @@ export const MARK = {
   // much is laid on whatever is there: all that shows on black or white.
   ringBlend: 0.6,
   ringFloor: 0.2,
+  // Noise travelling along the rings: how much it strengthens and weakens them,
+  // from plain rings at 0 to between gone and double at 1, a grain's length in
+  // px and its speed in px a second, both on a 1080 frame, scaled up like lines.
+  ringNoise: 0.4,
+  ringGrain: 3,
+  ringSpeed: 48,
 };
 
 // The clip in equal stays, as many as rotateCadence fits but two at least, so
@@ -234,7 +240,10 @@ export const MARK = {
 // whole µs rounded half up to 1/100 s, so a browser's finer measure of the
 // clip counts the same.
 export const markStays = (duration: number) =>
-  Math.max(2, Math.floor((Math.round(duration * 1e6) + 5e3) / (1e6 * MARK.rotateCadence)));
+  Math.max(
+    2,
+    Math.floor((Math.round(duration * 1e6) + 5e3) / (1e6 * MARK.rotateCadence)),
+  );
 
 export const MARK_SIZES = {
   small: { scale: 0.5, gap: 1.2, rim: 0.66 },
@@ -300,11 +309,18 @@ export const shuffleRoute = (start: MarkPosition): MarkPosition[] => {
     route.push(next);
   }
   const end = route.length - 1;
-  if (route[end] === start) [route[end - 1], route[end]] = [route[end], route[end - 1]];
+  if (route[end] === start)
+    [route[end - 1], route[end]] = [route[end], route[end - 1]];
   return route;
 };
 
-export const MARK_STYLES = ["plain", "glass", "blur", "deboss", "metal"] as const;
+export const MARK_STYLES = [
+  "plain",
+  "glass",
+  "blur",
+  "deboss",
+  "metal",
+] as const;
 export type MarkStyle = (typeof MARK_STYLES)[number];
 export const isMarkStyle = (value: unknown): value is MarkStyle =>
   MARK_STYLES.includes(value as MarkStyle);

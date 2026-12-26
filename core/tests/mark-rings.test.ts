@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { distances, drawRings, ringReach, ringsGraph } from "../tools/mark-rings.js";
+import {
+  distances,
+  drawRings,
+  ringMaps,
+  ringReach,
+  ringsGraph,
+  ringStrip,
+} from "../tools/mark-rings.js";
 
 const VIDEO = { width: 1921, height: 1081, duration: 10 };
 const bounds = { x: 0, y: 0, width: 300, height: 100 };
@@ -60,6 +67,36 @@ it("draws a line as bright wherever it falls between pixels", () => {
     return drawRings(across, 1080).reduce((sum, v) => sum + Math.max(0, v - 128), 0);
   });
   expect(Math.max(...light) / Math.min(...light)).toBeLessThan(1.15);
+});
+
+it("runs the same noise along each ring every time, twice over so it loops", () => {
+  const { rows, strip } = ringStrip(1080, 100);
+  expect(ringStrip(1080, 100).strip).toEqual(strip);
+  const width = strip.length / rows;
+  // The 4th line, at 20 px.
+  const line = strip.subarray(80 * width, 81 * width);
+  expect(line.subarray(width / 2)).toEqual(line.subarray(0, width / 2));
+  expect(Math.max(...line) - Math.min(...line)).toBeGreaterThan(10);
+  const steps = Array.from(line.subarray(1), (tone, i) => Math.abs(tone - line[i]));
+  expect(Math.max(...steps)).toBeLessThan(10);
+});
+
+it("goes round the logo without a seam", () => {
+  const box = { width: 300, height: 200, x: 120, y: 80, LW: 60, LH: 40 };
+  const grid = distances(new Uint8Array(60 * 40).fill(255), box);
+  const [along] = ringMaps(grid, 1080, 1000, box);
+  // 30 px out, a step at a time.
+  const ring = Array.from({ length: 720 }, (_, i) => {
+    const [cos, sin] = [Math.cos((i * Math.PI) / 360), Math.sin((i * Math.PI) / 360)];
+    let r = 0;
+    const at = () => Math.floor(100 + r * sin) * 300 + Math.floor(150 + r * cos);
+    while (grid[at()] < 30) r += 0.5;
+    return along[at()];
+  });
+  ring.forEach((value, i) => {
+    const step = Math.abs(value - ring.at(i - 1)!);
+    expect(Math.min(step, 256 - step)).toBeLessThan(6);
+  });
 });
 
 describe("ringsGraph", () => {
