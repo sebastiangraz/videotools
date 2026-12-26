@@ -227,12 +227,6 @@ export const MARK = {
   // much is laid on whatever is there: all that shows on black or white.
   ringBlend: 0.72,
   ringFloor: 0.2,
-  // Noise travelling along the rings: how much it strengthens and weakens them,
-  // from plain rings at 0 to between gone and double at 1, a grain's length in
-  // px and its speed in px a second, both on a 1080 frame, scaled up like lines.
-  ringNoise: 0.0,
-  ringGrain: 3,
-  ringSpeed: 48,
 };
 
 // The clip in equal stays, as many as rotateCadence fits but two at least, so

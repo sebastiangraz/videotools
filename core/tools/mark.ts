@@ -88,8 +88,8 @@ async function markGraph(
   if (!fortify || (options.view ?? "render") !== "render") return { graph, images: [logoPng] };
   const base = options.base ?? "yuv420p";
   const rings = ringsGraph(graph, frame, { ...options, bounds, base });
-  const ringsImages = await writeRings(ff, workDir, logoPng, frame, bounds, rings.sheet);
-  return { graph: rings.graph, images: [logoPng, ...ringsImages] };
+  const ringsImage = await writeRings(ff, workDir, logoPng, frame, bounds, rings.sheet);
+  return { graph: rings.graph, images: [logoPng, ringsImage] };
 }
 
 async function addWatermark(

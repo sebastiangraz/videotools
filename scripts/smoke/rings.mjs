@@ -20,8 +20,6 @@ import { CONCURRENCY, pool } from "./mark.mjs";
 // What each changes in MARK.
 export const RING_SETTINGS = {
   current: {},
-  // Without the travelling noise. (A frame can't show it travel, only its grain.)
-  still: { ringNoise: 0 },
   // Over the whole frame, as before ringCover.
   whole: { ringCover: 1 },
   // The next and `near` together: thick enough for LaMa-2x, strong where it looks.
