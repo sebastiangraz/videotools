@@ -1177,6 +1177,47 @@ export const playIcons = (canvas: HTMLCanvasElement, failed: () => void) => {
   };
 };
 
+// The mark's frames: the mascot's moves end to end, each drawing held HOLD, a
+// move that can follow itself once for each of its plays in a row.
+const FRAMES = (Object.keys(MOVES) as Move[]).flatMap((move) =>
+  Array.from({ length: move in MOVES[move].odds ? PLAYS[1] : 1 }).flatMap((_, play) =>
+    MOVES[move].drawings.flatMap((drawing) =>
+      Array.from({ length: HOLD }, () => ({ move, play, drawing: DRAWINGS.indexOf(drawing) })),
+    ),
+  ),
+);
+
+// The mascot in the key under a © in glass, which fades in, walking, stopping
+// to look around and sitting down at random.
+const mark = {
+  frames: FRAMES.length,
+  // Each move played over until it has played the fewest PLAYS, then again
+  // unless it stops, 1 time in the counts still open so each is as likely;
+  // then on to one that can follow it, picked by their odds.
+  next(i) {
+    const { move, play } = FRAMES[i];
+    const [fewest, most] = PLAYS;
+    if (
+      FRAMES[i + 1]?.move === move &&
+      (FRAMES[i + 1].play === play || play + 1 < fewest || Math.random() * (most - play) >= 1)
+    )
+      return i + 1;
+    const odds = Object.entries(MOVES[move].odds);
+    let pick = Math.random() * odds.reduce((sum, [, n]) => sum + n, 0);
+    const [after] = odds.find(([, n]) => (pick -= n) < 0)!;
+    return FRAMES.findIndex((frame) => frame.move === after);
+  },
+  key: [72, 70, 35, 26, 16],
+  layers(i, _, key) {
+    const [x, y] = [key[0] - 32, key[1] + 24];
+    return [
+      { box: key, z: 0, clip: "mascot", frame: FRAMES[i].drawing },
+      { box: [x, y, 20, 20, 20], z: 1, glass: 0.05, flip: true },
+      { box: [x, y, 10, 3, 0], turn: 124, sweep: 292, z: 2, glass: 0.14, flip: true },
+    ];
+  },
+} satisfies Icon;
+
 // The clip looped the way core/tools/loop.ts does it, starting at its middle:
 // in the key with the crossfade, behind it without, cutting hard where the
 // fade ends. In frames; the loop is the clip less the fade, as its first
@@ -1342,46 +1383,5 @@ const convert = {
   },
 } satisfies Icon;
 
-// The mark's frames: the mascot's moves end to end, each drawing held HOLD, a
-// move that can follow itself once for each of its plays in a row.
-const FRAMES = (Object.keys(MOVES) as Move[]).flatMap((move) =>
-  Array.from({ length: move in MOVES[move].odds ? PLAYS[1] : 1 }).flatMap((_, play) =>
-    MOVES[move].drawings.flatMap((drawing) =>
-      Array.from({ length: HOLD }, () => ({ move, play, drawing: DRAWINGS.indexOf(drawing) })),
-    ),
-  ),
-);
-
-// The mascot in the key under a © in glass, which fades in, walking, stopping
-// to look around and sitting down at random.
-const mark = {
-  frames: FRAMES.length,
-  // Each move played over until it has played the fewest PLAYS, then again
-  // unless it stops, 1 time in the counts still open so each is as likely;
-  // then on to one that can follow it, picked by their odds.
-  next(i) {
-    const { move, play } = FRAMES[i];
-    const [fewest, most] = PLAYS;
-    if (
-      FRAMES[i + 1]?.move === move &&
-      (FRAMES[i + 1].play === play || play + 1 < fewest || Math.random() * (most - play) >= 1)
-    )
-      return i + 1;
-    const odds = Object.entries(MOVES[move].odds);
-    let pick = Math.random() * odds.reduce((sum, [, n]) => sum + n, 0);
-    const [after] = odds.find(([, n]) => (pick -= n) < 0)!;
-    return FRAMES.findIndex((frame) => frame.move === after);
-  },
-  key: [72, 70, 35, 26, 16],
-  layers(i, _, key) {
-    const [x, y] = [key[0] - 32, key[1] + 24];
-    return [
-      { box: key, z: 0, clip: "mascot", frame: FRAMES[i].drawing },
-      { box: [x, y, 20, 20, 20], z: 1, glass: 0.05, flip: true },
-      { box: [x, y, 10, 3, 0], turn: 124, sweep: 292, z: 2, glass: 0.14, flip: true },
-    ];
-  },
-} satisfies Icon;
-
 // `satisfies` makes a tool without an icon a compile error.
-export const ICONS = { loop, sequence, speed, convert, mark } satisfies Record<ToolId, Icon>;
+export const ICONS = { mark, loop, sequence, speed, convert } satisfies Record<ToolId, Icon>;

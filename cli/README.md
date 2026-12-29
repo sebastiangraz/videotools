@@ -13,11 +13,31 @@ npx @videotools/cli MARK --help
 **TOOLS**
 
 ```text
+MARK                        Watermark each video or image.
 LOOP                        Loop each video seamlessly.
 SEQUENCE                    Make one video or animation of all the images, in the order given.
 SPEED                       Speed each video up or slow it down.
 CONVERT                     Convert each video to another format.
-MARK                        Watermark each video or image.
+```
+
+---
+
+**MARK**
+
+```bash
+npx @videotools/cli MARK <img.png|folder|glob> … --logo logo.svg
+```
+
+```text
+--logo <png|svg>            the watermark (required)
+--position <at>             top-left|top|top-right|left|center|right|bottom-left|bottom|bottom-right (default: bottom-right)
+--size <size>               small|medium|large or from 1 to 100: small is 10, medium is 20, large is 40 (default: medium)
+--style <style>             plain|glass|blur|deboss|metal (default: glass)
+--shuffle                   randomly shuffle the --position value over time
+--fortify                   repeat the logo's outline over the picture, to hinder watermark removers
+--quality <n>               from 0 to 100 (default: 100)
+--out <dir>                 Override the default output directory (default: .)
+--verbose-names             Append settings to the file name
 ```
 
 ---
@@ -80,26 +100,6 @@ npx @videotools/cli CONVERT <video.mp4|folder|glob> …
 --quality <n>               from 0 to 100 (default: 100)
 --fps <n>                   from 1 to 30: by default the source's (only with --to gif)
 --width <px>                from 100 to 800 (default: 640; only with --to gif)
---out <dir>                 Override the default output directory (default: .)
---verbose-names             Append settings to the file name
-```
-
----
-
-**MARK**
-
-```bash
-npx @videotools/cli MARK <img.png|folder|glob> … --logo logo.svg
-```
-
-```text
---logo <png|svg>            the watermark (required)
---position <at>             top-left|top|top-right|left|center|right|bottom-left|bottom|bottom-right (default: bottom-right)
---size <size>               small|medium|large or from 1 to 100: small is 10, medium is 20, large is 40 (default: medium)
---style <style>             plain|glass|blur|deboss|metal (default: glass)
---shuffle                   randomly shuffle the --position value over time
---fortify                   repeat the logo's outline over the picture, to hinder watermark removers
---quality <n>               from 0 to 100 (default: 100)
 --out <dir>                 Override the default output directory (default: .)
 --verbose-names             Append settings to the file name
 ```

@@ -1,4 +1,4 @@
-### Browser video tools: seamless loops, image sequences to video, speed changes, format conversion and watermarking. Built on ffmpeg.
+### Browser video tools: watermarking, seamless loops, image sequences to video, speed changes and format conversion. Built on ffmpeg.
 
 ---
 
@@ -62,7 +62,7 @@ videotools MARK <img.png|folder|glob> <options> --logo logo.svg
 
 **Principles**
 
-- **Format agnostic** · Loop, Speed and Mark return the same format they're given, and refuse formats the app can't write.
+- **Format agnostic** · Mark, Loop and Speed return the same format they're given, and refuse formats the app can't write.
 - **Simple & Extensible** · The web UI handles the one-off tasks, while the CLI does the heavy lifting for more advanced use cases.
 - **Quality at any cost** · By default the quality output value is set to 100 to retain fidelity throughout multiple jobs, even if it means larger files.
 

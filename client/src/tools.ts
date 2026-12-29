@@ -29,6 +29,16 @@ const TOOL_META: Record<
     actionLabel: string;
   }
 > = {
+  mark: {
+    label: "Mark",
+    description: "Watermark a video or image",
+    input: {
+      accept: `${VIDEO_ACCEPT},${STILL_ACCEPT}`,
+      multiple: false,
+      kinds: ["video", "image"],
+    },
+    actionLabel: "Mark",
+  },
   loop: {
     label: "Loop",
     description: "Seamlessly loop a video",
@@ -52,16 +62,6 @@ const TOOL_META: Record<
     description: "Convert a video to another format",
     input: VIDEO_INPUT,
     actionLabel: "Convert",
-  },
-  mark: {
-    label: "Mark",
-    description: "Watermark a video or image",
-    input: {
-      accept: `${VIDEO_ACCEPT},${STILL_ACCEPT}`,
-      multiple: false,
-      kinds: ["video", "image"],
-    },
-    actionLabel: "Mark",
   },
 };
 

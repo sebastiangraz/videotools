@@ -77,6 +77,36 @@ const COMMANDS: Record<
     together?: boolean;
   }
 > = {
+  mark: {
+    about: "Watermark each video or image",
+    takes: [...VIDEOS, ...STILLS.flatMap((still) => still.extensions)],
+    flags: {
+      logo: { arg: "png|svg", required: true, help: "the watermark" },
+      position: { arg: "at", values: POSITIONS, default: "bottom-right" },
+      size: {
+        arg: "size",
+        values: Object.keys(MARK_SIZES),
+        range: MARK_SIZE_RANGE,
+        default: "medium",
+        help: (Object.keys(MARK_SIZES) as MarkSize[])
+          .map((size) => `${size} is ${markPercent(size)}`)
+          .join(", "),
+      },
+      style: { arg: "style", values: MARK_STYLES, default: "glass" },
+      shuffle: { help: "randomly shuffle the --position value over time" },
+      fortify: { help: "repeat the logo's outline over the picture, to hinder watermark removers" },
+      quality: QUALITY,
+    },
+    options: (values) => ({
+      style: values.style,
+      size: values.size,
+      position: values.position,
+      // A new one each file, as the page draws one each export.
+      route: values.shuffle ? shuffleRoute(values.position as MarkPosition) : null,
+      fortify: values.fortify === true,
+      quality: Number(values.quality),
+    }),
+  },
   loop: {
     about: "Loop each video seamlessly",
     takes: VIDEOS,
@@ -160,36 +190,6 @@ const COMMANDS: Record<
         fps: values.fps === undefined ? null : Number(values.fps),
         width: Number(values.width),
       }),
-    }),
-  },
-  mark: {
-    about: "Watermark each video or image",
-    takes: [...VIDEOS, ...STILLS.flatMap((still) => still.extensions)],
-    flags: {
-      logo: { arg: "png|svg", required: true, help: "the watermark" },
-      position: { arg: "at", values: POSITIONS, default: "bottom-right" },
-      size: {
-        arg: "size",
-        values: Object.keys(MARK_SIZES),
-        range: MARK_SIZE_RANGE,
-        default: "medium",
-        help: (Object.keys(MARK_SIZES) as MarkSize[])
-          .map((size) => `${size} is ${markPercent(size)}`)
-          .join(", "),
-      },
-      style: { arg: "style", values: MARK_STYLES, default: "glass" },
-      shuffle: { help: "randomly shuffle the --position value over time" },
-      fortify: { help: "repeat the logo's outline over the picture, to hinder watermark removers" },
-      quality: QUALITY,
-    },
-    options: (values) => ({
-      style: values.style,
-      size: values.size,
-      position: values.position,
-      // A new one each file, as the page draws one each export.
-      route: values.shuffle ? shuffleRoute(values.position as MarkPosition) : null,
-      fortify: values.fortify === true,
-      quality: Number(values.quality),
     }),
   },
 };

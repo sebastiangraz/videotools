@@ -100,9 +100,9 @@ describe("App", () => {
     expect(router.state.location.pathname).toBe("/sequence");
   });
 
-  it.each(["/", "/does-not-exist"])("redirects %s to /loop", async (path) => {
+  it.each(["/", "/does-not-exist"])("redirects %s to /mark", async (path) => {
     const router = await renderApp(path);
-    expect(router.state.location.pathname).toBe("/loop");
+    expect(router.state.location.pathname).toBe("/mark");
   });
 
   it("titles, describes and canonicalizes each tool's page", async () => {

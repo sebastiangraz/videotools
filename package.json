@@ -2,7 +2,7 @@
   "name": "videotools",
   "version": "1.0.0",
   "private": true,
-  "description": "A web application with video tools: seamless loops, image sequences to video, and more",
+  "description": "A web application with video tools: watermarking, seamless loops, image sequences to video, and more",
   "workspaces": [
     "core",
     "client",

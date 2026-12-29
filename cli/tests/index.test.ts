@@ -115,6 +115,16 @@ describe.concurrent("videotools", () => {
   // spread of them, its controls' ends among them, must run this package and
   // pass its flags: each is turned away only for its files, which are not there.
   const shown: Record<ToolId, Parameters<typeof cliCommand>[2][]> = {
+    mark: POSITIONS.map((position, n) => ({
+      logo: n % 2 ? undefined : "my logo.svg",
+      position,
+      size: ["small", "medium", "large", 1, 50, 100][n % 6],
+      style: MARK_STYLES[(n + 1) % MARK_STYLES.length],
+      shuffle: n % 2 === 0,
+      fortify: n % 3 === 0,
+      // The knob's ends and between
+      quality: Math.round((n / (POSITIONS.length - 1)) * 100),
+    })),
     loop: [
       { technique: "crossfade", fade: 0, start: 12.5, quality: 0 },
       { technique: "crossfade", fade: 10, start: 0, quality: 100 },
@@ -132,16 +142,6 @@ describe.concurrent("videotools", () => {
       { to: "gif", quality: 50, fps: 1, width: 100 },
       { to: "gif", quality: 50, fps: 30, width: 800 },
     ],
-    mark: POSITIONS.map((position, n) => ({
-      logo: n % 2 ? undefined : "my logo.svg",
-      position,
-      size: ["small", "medium", "large", 1, 50, 100][n % 6],
-      style: MARK_STYLES[(n + 1) % MARK_STYLES.length],
-      shuffle: n % 2 === 0,
-      fortify: n % 3 === 0,
-      // The knob's ends and between
-      quality: Math.round((n / (POSITIONS.length - 1)) * 100),
-    })),
   };
   it.each(TOOL_IDS)("takes the commands %s's page shows", async (tool) => {
     await Promise.all(
@@ -171,11 +171,11 @@ describe.concurrent("videotools", () => {
   });
 
   it.each([
+    ["mark", ["clip.mkv"]],
     ["loop", ["still.png", "clip.mkv"]],
     ["speed", ["still.png", "clip.mkv"]],
     ["convert", ["still.png"]],
     ["sequence", ["clip.mp4", "clip.mkv"]],
-    ["mark", ["clip.mkv"]],
   ])("%s takes none of %j from a folder, nor its subfolders", async (tool, names) => {
     const folder = path.join(dir, tool);
     fs.mkdirSync(path.join(folder, "sub"), { recursive: true });
