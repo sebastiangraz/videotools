@@ -16,8 +16,14 @@ import { PreviewCard } from "@base-ui/react/preview-card";
 // and gets the warning mark in front.
 export type MessageKind = "default" | "error";
 // `excerpt` is the one line the card has room for. `body` is the rest, if
-// there is more to say: the card hints at it and shows it when clicked.
-export type MessageEntry = { kind?: MessageKind; excerpt: ReactNode; body?: ReactNode };
+// there is more to say: the card hints at it and shows it when clicked. With
+// `onDismiss` the body starts unfolded, and what would fold it calls that.
+export type MessageEntry = {
+  kind?: MessageKind;
+  excerpt: ReactNode;
+  body?: ReactNode;
+  onDismiss?: () => void;
+};
 
 // Ties the MessageTriggers to the area's card; a trigger's payload is its
 // excerpt.

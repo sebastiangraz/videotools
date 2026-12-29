@@ -68,8 +68,10 @@ export const MessageArea = ({
   const [triggered, setTriggered] = useState(false);
   // The body is unfolded. A click on the message, links aside, toggles it; a
   // click outside, Escape or the message going folds it.
-  const [expanded, setExpanded] = useState(false);
-  if (expanded && !message) setExpanded(false);
+  const [unfolded, setUnfolded] = useState(false);
+  if (unfolded && !message) setUnfolded(false);
+  const expanded = unfolded || !!message?.onDismiss;
+  const fold = message?.onDismiss ?? (() => setUnfolded(false));
   const body = useRef<HTMLDivElement>(null);
   // The card sits at its stuck spot, so Base UI holds it there: it pokes out
   // of the window with its top edge moved a pixel below that spot.
@@ -98,7 +100,7 @@ export const MessageArea = ({
       open={active || triggered}
       onOpenChange={(open, { reason }) => {
         setTriggered(open);
-        if (reason === "outside-press" || reason === "escape-key") setExpanded(false);
+        if (reason === "outside-press" || reason === "escape-key") fold();
       }}
       onOpenChangeComplete={(open) => {
         if (!open) messages.forget();
@@ -143,7 +145,8 @@ export const MessageArea = ({
                   className={styles.content}
                   onClick={(event) => {
                     if (message.body && !(event.target as Element).closest("a")) {
-                      setExpanded(!expanded);
+                      if (expanded) fold();
+                      else setUnfolded(true);
                     }
                   }}
                 >

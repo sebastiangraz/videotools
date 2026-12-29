@@ -474,6 +474,18 @@ describe("Mark", () => {
     expect(options).toMatchObject({ fortify: true });
   });
 
+  it("explains Fortify until a click elsewhere", async () => {
+    const user = userEvent.setup();
+    stubEngine();
+
+    await renderApp("/mark");
+    await pickLogo(user);
+    await user.click(await screen.findByRole("button", { name: /about fortify/i }));
+    expect(await screen.findByText(/AI watermark removers/)).toBeInTheDocument();
+    await user.click(document.body);
+    await waitFor(() => expect(screen.queryByText(/AI watermark removers/)).toBeNull());
+  });
+
   it("names a verbose download after the watermark too, leaving out an unshuffled route", async () => {
     const user = userEvent.setup();
     stubEngine();

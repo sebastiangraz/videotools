@@ -10,7 +10,7 @@ import { ToggleGrid } from "@src/components/ToggleGrid/ToggleGrid";
 import { useFormatBlocker } from "@src/hooks/useFormatBlocker";
 import { useToolRun } from "@src/hooks/useToolRun";
 import { useVideoSource } from "@src/hooks/useVideoSource";
-import { useUndecodableMessage } from "@src/hooks/useMessage";
+import { useMessage, useUndecodableMessage } from "@src/hooks/useMessage";
 import { hasFrames, isStillImage, stillFormat } from "@src/sourceFormat";
 import { toolById } from "@src/tools";
 import { aspectRatioOf, cliCommand, cx, formatClock, toList } from "@src/helpers";
@@ -95,6 +95,12 @@ export const Mark = () => {
   // Reshuffled for each export.
   const [shuffle, setShuffle] = useState<MarkPosition[] | null>(null);
   const [fortify, setFortify] = useState(false);
+  const [fortifyHelp, setFortifyHelp] = useState(false);
+  useMessage({
+    excerpt: watermark && fortifyHelp && "About Fortify",
+    body: "Repeats your logo’s outline as faint lines across the picture, so AI watermark removers tend to leave a visible smudge. Expect the lines to show slightly, mostly near the logo. It makes removal harder, not impossible.",
+    onDismiss: () => setFortifyHelp(false),
+  });
   const [quality, setQuality] = useState<number>(100);
   const [previewZoomed, setPreviewZoomed] = useState(false);
   const debug = useDebugMode();
@@ -404,6 +410,15 @@ export const Mark = () => {
           <label htmlFor="markFortify" className={form.label}>
             Fortify
           </label>
+          <button
+            type="button"
+            className={styles.help}
+            aria-label="About Fortify"
+            aria-pressed={fortifyHelp}
+            onClick={() => setFortifyHelp(!fortifyHelp)}
+          >
+            ?
+          </button>
         </div>
       )}
     </ToolPanel>
