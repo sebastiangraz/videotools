@@ -120,7 +120,7 @@ export const Mark = () => {
   const [fortifyHelp, setFortifyHelp] = useState(false);
   useMessage({
     excerpt: watermark && fortifyHelp && "Fortify option",
-    body: "Adds a subtle layer designed to confuse cheaper watermark removal attacks. Removal attempts often leave a visible smudge instead",
+    body: "Adds a subtle layer designed to deter watermark removal, leaving a smudge instead.",
     onDismiss: () => setFortifyHelp(false),
   });
   const [quality, setQuality] = useState<number>(100);
