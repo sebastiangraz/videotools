@@ -1,6 +1,6 @@
 {
   "name": "@videotools/cli",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Video tools on the command line: watermarks, seamless loops, image sequences to video, speed changes and format conversion, for many files at once",
   "license": "Elastic-2.0",
   "repository": {
