@@ -13,7 +13,13 @@ import { useVideoSource } from "@src/hooks/useVideoSource";
 import { useMessage, useUndecodableMessage } from "@src/hooks/useMessage";
 import { hasFrames, isStillImage, stillFormat } from "@src/sourceFormat";
 import { toolById } from "@src/tools";
-import { aspectRatioOf, cliCommand, cx, formatClock, toList } from "@src/helpers";
+import {
+  aspectRatioOf,
+  cliCommand,
+  cx,
+  formatClock,
+  toList,
+} from "@src/helpers";
 import {
   MARK,
   MARK_POSITIONS,
@@ -72,8 +78,20 @@ const TUNING_KNOBS = (
     { key: "thinRefract", label: "Thin refract", step: 0.01 },
     // All the way round, pointing where the light comes from.
     { key: "lightAngle", label: "Light angle", step: 1, unit: "°", sweep: 360 },
-    { key: "debossLightAngle", label: "Deboss light angle", step: 1, unit: "°", sweep: 360 },
-    { key: "metalLightAngle", label: "Metal light angle", step: 1, unit: "°", sweep: 360 },
+    {
+      key: "debossLightAngle",
+      label: "Deboss light angle",
+      step: 1,
+      unit: "°",
+      sweep: 360,
+    },
+    {
+      key: "metalLightAngle",
+      label: "Metal light angle",
+      step: 1,
+      unit: "°",
+      sweep: 360,
+    },
     { key: "metalRoughness", label: "Metal roughness", step: 0.01 },
     { key: "metalAmbience", label: "Metal ambience", step: 0.01 },
     { key: "metalSolid", label: "Metal solid", step: 0.01 },
@@ -87,7 +105,11 @@ export const Mark = () => {
   const run = useToolRun(TOOL.value);
   const source = useVideoSource();
   useUndecodableMessage(source.undecodable);
-  const formatBlocker = useFormatBlocker(source.file, { stills: true }, source.nonSquare);
+  const formatBlocker = useFormatBlocker(
+    source.file,
+    { stills: true },
+    source.nonSquare,
+  );
   const [watermark, setWatermark] = useState<File | null>(null);
   const [styleMode, setStyleMode] = useState<MarkStyle>("glass");
   const [size, setSize] = useState<MarkSize | number>("medium");
@@ -97,8 +119,8 @@ export const Mark = () => {
   const [fortify, setFortify] = useState(false);
   const [fortifyHelp, setFortifyHelp] = useState(false);
   useMessage({
-    excerpt: watermark && fortifyHelp && "About Fortify",
-    body: "Repeats your logo’s outline as faint lines across the picture, so AI watermark removers tend to leave a visible smudge. Expect the lines to show slightly, mostly near the logo. It makes removal harder, not impossible.",
+    excerpt: watermark && fortifyHelp && "Fortify option",
+    body: "Adds a subtle layer designed to confuse cheaper watermark removal attacks. Removal attempts often leave a visible smudge instead",
     onDismiss: () => setFortifyHelp(false),
   });
   const [quality, setQuality] = useState<number>(100);
@@ -125,14 +147,16 @@ export const Mark = () => {
   );
   const removal = useRemoval(removing, preview);
   // Off the length the preview's frames land with, so its first round is right.
-  const still = source.file !== null && isStillImage(source.file) && preview.duration === 0;
+  const still =
+    source.file !== null && isStillImage(source.file) && preview.duration === 0;
   const route = still ? null : shuffle;
   const shuffling = route !== null;
   const previewRef = useRef<HTMLDivElement | null>(null);
 
   const [markX, markY] = MARK_POSITIONS[preview.shownPosition];
 
-  const lossless = source.file !== null && stillFormat(source.file)?.id === "png";
+  const lossless =
+    source.file !== null && stillFormat(source.file)?.id === "png";
   const aspectRatio = aspectRatioOf(source.meta);
   const zoomLabel = previewZoomed ? "Zoom out" : "Zoom in";
   const watermarkBlocker = watermark ? null : "Upload a watermark";
@@ -175,7 +199,12 @@ export const Mark = () => {
       tool={TOOL}
       inputs={
         <div className={styles.markInputs}>
-          <Upload {...TOOL.input} files={toList(source.file)} onFiles={pick} meta={source.meta} />
+          <Upload
+            {...TOOL.input}
+            files={toList(source.file)}
+            onFiles={pick}
+            meta={source.meta}
+          />
           <Upload
             accept={WATERMARK_ACCEPT}
             multiple={false}
@@ -185,7 +214,9 @@ export const Mark = () => {
           />
         </div>
       }
-      blocker={source.file ? (formatBlocker ?? watermarkBlocker) : "Upload a file"}
+      blocker={
+        source.file ? (formatBlocker ?? watermarkBlocker) : "Upload a file"
+      }
       run={run}
       onSubmit={submit}
       control={
@@ -209,130 +240,159 @@ export const Mark = () => {
         quality,
       })}
     >
-      {source.file && hasFrames(source.file) && watermark && !source.undecodable && (
-        <>
-          <Tooltip
-            content={
-              preview.frameCount > 1 ? (
-                <span className={styles.markPreviewTooltip}>
-                  <span className={styles.markPreviewClock}>
-                    {formatClock(preview.shownSecond)} / {formatClock(Math.round(preview.duration))}
+      {source.file &&
+        hasFrames(source.file) &&
+        watermark &&
+        !source.undecodable && (
+          <>
+            <Tooltip
+              content={
+                preview.frameCount > 1 ? (
+                  <span className={styles.markPreviewTooltip}>
+                    <span className={styles.markPreviewClock}>
+                      {formatClock(preview.shownSecond)} /{" "}
+                      {formatClock(Math.round(preview.duration))}
+                    </span>
+                    {zoomLabel}
                   </span>
-                  {zoomLabel}
-                </span>
-              ) : (
-                zoomLabel
-              )
-            }
-            delay={0}
-            align="end"
-            stretch
-            render={
-              <div
-                ref={previewRef}
-                className={cx(
-                  styles.markPreviewContainer,
-                  previewZoomed && styles.markPreviewZoomed,
-                )}
-                onClick={() => setPreviewZoomed((zoomed) => !zoomed)}
-                style={{ aspectRatio, "--mark-x": markX, "--mark-y": markY } as CSSProperties}
-              />
-            }
-          >
-            <figure
-              aria-label="watermark preview"
-              aria-busy={preview.loading || removal.busy}
-              className={styles.markPreview}
-              style={{ aspectRatio }}
-            >
-              {removal.urls.map(
-                (url, i) =>
-                  url && (
-                    <img
-                      key={i}
-                      src={url}
-                      alt={i === preview.shownRender ? "watermarked frame" : ""}
-                      className={cx(
-                        styles.markPreviewRender,
-                        i !== preview.shownRender && styles.markPreviewFrameHidden,
-                      )}
-                    />
-                  ),
-              )}
-
-              <FramePreview
-                file={source.file}
-                second={0}
-                label="first frame"
-                className={styles.markPreviewFrame}
-              />
-            </figure>
-            <div className={styles.markPreviewLoading} hidden={!preview.loading && !removal.busy}>
-              <Spinner />
-            </div>
-            {preview.frameCount > 1 && (
-              <div className={styles.markPreviewScrub} aria-hidden="true">
-                {Array.from({ length: preview.frameCount }, (_, i) => (
-                  <div key={i} onPointerEnter={() => preview.setScrubIndex(i)} />
-                ))}
-              </div>
-            )}
-          </Tooltip>
-          <Popover
-            open={debug}
-            className={styles.markPreviewDebug}
-            anchor={previewRef}
-            side="right"
-            sideOffset={16}
-          >
-            <p>debug</p>
-            {DEBUG_VIEWS.map(({ value, label }) => (
-              <div key={value} className={form.switchRow}>
-                <Switch
-                  id={`markDebug-${value}`}
-                  checked={debugView === value}
-                  onCheckedChange={(on) => setDebugView(on ? value : "render")}
-                  disabled={false}
+                ) : (
+                  zoomLabel
+                )
+              }
+              delay={0}
+              align="end"
+              stretch
+              render={
+                <div
+                  ref={previewRef}
+                  className={cx(
+                    styles.markPreviewContainer,
+                    previewZoomed && styles.markPreviewZoomed,
+                  )}
+                  onClick={() => setPreviewZoomed((zoomed) => !zoomed)}
+                  style={
+                    {
+                      aspectRatio,
+                      "--mark-x": markX,
+                      "--mark-y": markY,
+                    } as CSSProperties
+                  }
                 />
-                <label htmlFor={`markDebug-${value}`} className={form.label}>
-                  {label}
-                </label>
+              }
+            >
+              <figure
+                aria-label="watermark preview"
+                aria-busy={preview.loading || removal.busy}
+                className={styles.markPreview}
+                style={{ aspectRatio }}
+              >
+                {removal.urls.map(
+                  (url, i) =>
+                    url && (
+                      <img
+                        key={i}
+                        src={url}
+                        alt={
+                          i === preview.shownRender ? "watermarked frame" : ""
+                        }
+                        className={cx(
+                          styles.markPreviewRender,
+                          i !== preview.shownRender &&
+                            styles.markPreviewFrameHidden,
+                        )}
+                      />
+                    ),
+                )}
+
+                <FramePreview
+                  file={source.file}
+                  second={0}
+                  label="first frame"
+                  className={styles.markPreviewFrame}
+                />
+              </figure>
+              <div
+                className={styles.markPreviewLoading}
+                hidden={!preview.loading && !removal.busy}
+              >
+                <Spinner />
               </div>
-            ))}
-            <div className={styles.rotaryRow}>
-              {TUNING_KNOBS.map(({ key, label, unit, ...range }) => (
-                <div key={key} onDoubleClick={() => setTuneValue(key, TUNED[key])}>
-                  <SliderRotary
-                    label={`${label} ${tuning[key]}${unit}`}
-                    value={tuning[key]}
-                    onValueChange={(value) => setTuneValue(key, value)}
-                    {...range}
+              {preview.frameCount > 1 && (
+                <div className={styles.markPreviewScrub} aria-hidden="true">
+                  {Array.from({ length: preview.frameCount }, (_, i) => (
+                    <div
+                      key={i}
+                      onPointerEnter={() => preview.setScrubIndex(i)}
+                    />
+                  ))}
+                </div>
+              )}
+            </Tooltip>
+            <Popover
+              open={debug}
+              className={styles.markPreviewDebug}
+              anchor={previewRef}
+              side="right"
+              sideOffset={16}
+            >
+              <p>debug</p>
+              {DEBUG_VIEWS.map(({ value, label }) => (
+                <div key={value} className={form.switchRow}>
+                  <Switch
+                    id={`markDebug-${value}`}
+                    checked={debugView === value}
+                    onCheckedChange={(on) =>
+                      setDebugView(on ? value : "render")
+                    }
                     disabled={false}
-                    showArc={false}
-                    pipCount={0}
-                    wheelSteps={Math.round((range.max - range.min) / range.step)}
                   />
+                  <label htmlFor={`markDebug-${value}`} className={form.label}>
+                    {label}
+                  </label>
                 </div>
               ))}
-            </div>
-            {import.meta.env.DEV && (
-              <div className={form.formGroup} style={{ marginTop: "0.75rem" }}>
-                <span id="markDebug-removal" className={form.label}>
-                  Simulate removal
-                </span>
-                <ToggleGroup
-                  labelledBy="markDebug-removal"
-                  options={REMOVERS}
-                  value={remover}
-                  onValueChange={setRemover}
-                  disabled={false}
-                  size="small"
-                />
+              <div className={styles.rotaryRow}>
+                {TUNING_KNOBS.map(({ key, label, unit, ...range }) => (
+                  <div
+                    key={key}
+                    onDoubleClick={() => setTuneValue(key, TUNED[key])}
+                  >
+                    <SliderRotary
+                      label={`${label} ${tuning[key]}${unit}`}
+                      value={tuning[key]}
+                      onValueChange={(value) => setTuneValue(key, value)}
+                      {...range}
+                      disabled={false}
+                      showArc={false}
+                      pipCount={0}
+                      wheelSteps={Math.round(
+                        (range.max - range.min) / range.step,
+                      )}
+                    />
+                  </div>
+                ))}
               </div>
-            )}
-          </Popover>
-        </>
-      )}
+              {import.meta.env.DEV && (
+                <div
+                  className={form.formGroup}
+                  style={{ marginTop: "0.75rem" }}
+                >
+                  <span id="markDebug-removal" className={form.label}>
+                    Simulate removal
+                  </span>
+                  <ToggleGroup
+                    labelledBy="markDebug-removal"
+                    options={REMOVERS}
+                    value={remover}
+                    onValueChange={setRemover}
+                    disabled={false}
+                    size="small"
+                  />
+                </div>
+              )}
+            </Popover>
+          </>
+        )}
       {watermark && (
         <div className={cx(form.horizontal, styles.markControls)}>
           <div className={cx(form.formGroup, styles.markSize)}>
@@ -349,7 +409,11 @@ export const Mark = () => {
                 value: markPercent(size),
                 onValueChange: setSize,
                 range: MARK_SIZE_RANGE,
-                format: { style: "unit", unit: "percent", maximumFractionDigits: 0 },
+                format: {
+                  style: "unit",
+                  unit: "percent",
+                  maximumFractionDigits: 0,
+                },
               }}
               disabled={run.busy}
             />
@@ -366,7 +430,9 @@ export const Mark = () => {
                   <Switch
                     id="markShuffle"
                     checked={shuffling}
-                    onCheckedChange={(on) => setShuffle(on ? shuffleRoute(position) : null)}
+                    onCheckedChange={(on) =>
+                      setShuffle(on ? shuffleRoute(position) : null)
+                    }
                     disabled={run.busy}
                     size="micro"
                   />

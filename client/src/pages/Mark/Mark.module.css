@@ -319,7 +319,7 @@
 
 .help {
   padding: 0.75em 0.5em;
-  margin-inline-start: -0.5em;
+  margin-inline-start: -0.75em;
   border: 0;
   background: none;
   font-size: var(--font-sm);
